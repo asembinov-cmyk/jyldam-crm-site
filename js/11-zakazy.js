@@ -2470,9 +2470,13 @@ function orderMatchesPayer(o,payer){
 }
 /* одно условие фильтра «Заполненность»: подходит ли заказ. «Готовы: склад + вес» спрашивает ЗАПОЛНЕННОЕ, остальные —
    пустое поле; «Нет индекса» и «Нет веса» — только у почтовых (у курьерских индекса нет, и их не взвешивают);
-   ноль в весе считается «веса нет»; «Не принятые складом» — нет отметки «Сортировки». */
+   ноль в весе считается «веса нет»; «Не принятые складом» — нет отметки «Сортировки».
+   (26.12.2026, просьба Мираса) «Готовы курьер: принят складом» — курьерский заказ с отметкой «Сортировки», вес не
+   спрашиваем: курьерские в Алматы не взвешивают, и «Готовы: склад + вес» у них показывал ноль, а без него в
+   рассылку попадали и не принятые складом заказы. */
 function orderMissingMatch(o,m){
   if(m==='ready')return isOrderReadyForKet(o);
+  if(m==='readyc')return !!o.sorted_at&&isCourierDelivery(o.delivery_id);
   if(m==='index')return !isCourierDelivery(o.delivery_id)&&(o.index||'').toString().trim()==='';
   if(m==='weight'){if(isCourierDelivery(o.delivery_id))return false;const w=parseFloat(o.weight);return !( !isNaN(w)&&w>0 );}
   if(m==='unsorted')return !o.sorted_at;
@@ -2508,7 +2512,7 @@ function ordersPickDefs(){
         if(none)l.push({id:'-',name:'не записан',html:'<i>— не записан —</i>',n:none});
         return l;}},
     missing:{id:'ofmissing',f:'missing',t:'Заполненность',hint:'Покажутся заказы, у которых выполнено любое из отмеченных условий',
-      list:()=>[{id:'ready',name:'✅ Готовы: склад + вес'},{id:'client',name:'Нет ФИО клиента'},{id:'phone',name:'Нет телефона'},
+      list:()=>[{id:'ready',name:'✅ Готовы: склад + вес'},{id:'readyc',name:'✅ Готовы курьер: принят складом'},{id:'client',name:'Нет ФИО клиента'},{id:'phone',name:'Нет телефона'},
         {id:'track',name:'Нет трек-кода'},{id:'index',name:'Нет индекса'},{id:'weight',name:'Нет веса'},{id:'unsorted',name:'Не принятые складом'}]},
     // «Статус почты» из KET: варианты собираются из самих заказов раздела
     // статус оплаты Pay — последний счёт Kaspi по заказу (js/32, kaspi_inv_status_all), 08.12.2026
