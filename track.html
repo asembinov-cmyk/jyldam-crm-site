@@ -1,0 +1,2178 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2546c9">
+<title>Где моя посылка — Jyldam Logistics</title>
+<meta name="description" content="Отслеживание посылки Jyldam Logistics: по номеру заказа или трек-номеру, и все ваши посылки по номеру телефона.">
+<link rel="icon" href="assets/icon-192.png">
+<style>
+  /* ОТСЛЕЖИВАНИЕ ПОСЫЛКИ ДЛЯ КЛИЕНТА (11.12.2026). Отдельная страница: кода CRM здесь нет и входа в базу нет.
+     Всё отдаёт функция client-track: по номеру — только статус, город и дату; «Мои посылки» — после того,
+     как клиент сам отправил нам код в WhatsApp с номера, указанного в заказе. */
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  :root{--ink:#16213a;--card:#fff;--line:#dde3ee;--soft:#f3f6fc;--blue:#2546c9;--blue-dk:#1c37a0;--muted:#6b7488;
+    --ok:#1f7a3a;--ok-bg:#e6f4ea;--warn:#9a5b00;--warn-bg:#fdf1dd;--err:#c0392b;--err-bg:#fce8e6;--wa:#1faa59}
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(160deg,#eef3fb 0%,#f7f9fc 55%,#e9eef7 100%);min-height:100vh;color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  h1,h2{font-family:'Inter',system-ui,sans-serif;letter-spacing:-.01em;margin:0}
+  button,input{font:inherit;color:inherit}
+  .hide{display:none!important}
+  .top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;padding-top:env(safe-area-inset-top)}
+  .top-in{max-width:720px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+  .top img{height:28px;width:auto;display:block}
+  .top a.crm{margin-left:auto;font-size:13px;color:var(--muted);text-decoration:none;font-weight:600}
+  .top .back{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 10px;border-radius:999px;border:1px solid var(--line);
+    background:#fff;color:#1d3aa9;font-size:15px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .top .back svg{width:20px;height:20px;flex:none}
+  .top .back:active{background:#eef2fc}
+  #swipeHint{position:fixed;left:0;top:50%;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:#1d3aa9;color:#fff;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 6px 18px rgba(14,24,54,.25);transform:translateX(-60px);opacity:0;z-index:50;pointer-events:none}
+  #swipeHint svg{width:22px;height:22px}
+  .wrap{max-width:720px;margin:0 auto;padding:18px 16px 40px}
+  .hero h1{font-size:28px;line-height:1.15;margin-bottom:6px}
+  .hero p{margin:0 0 16px;color:var(--muted)}
+  .tabs{display:flex;gap:4px;padding:4px;background:#e3e9f5;border-radius:14px;margin-bottom:14px}
+  .tab{flex:1;border:0;background:transparent;padding:10px 12px;border-radius:11px;font-weight:600;color:var(--muted);cursor:pointer}
+  .tab.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px -4px rgba(20,30,60,.35)}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 8px 24px -18px rgba(20,30,60,.35)}
+  .row{display:flex;gap:8px}
+  input{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--soft);font-size:16px;outline:none}
+  input:focus{border-color:var(--blue);background:#fff}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:0 18px;height:48px;cursor:pointer;font-weight:600;white-space:nowrap;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink)}
+  .btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.pri:hover{background:var(--blue-dk)}
+  .btn.wa{background:var(--wa);border-color:var(--wa);color:#fff}
+  .btn.sm{height:36px;padding:0 12px;font-size:13px;border-radius:10px}
+  .btn:disabled{opacity:.55;cursor:default}
+  .hint{font-size:13px;color:var(--muted);margin-top:8px}
+  .msg{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--err-bg);color:var(--err);font-weight:500}
+  .msg.info{background:#e8eefc;color:var(--blue-dk)}
+  .list{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 8px 24px -20px rgba(20,30,60,.4)}
+  .card.done{border-color:#bfe3c9}
+  .card.cancel{border-color:#f2c4bf}
+  .ch{display:flex;align-items:flex-start;gap:10px}
+  .ch .num{font-size:12px;color:var(--muted);font-weight:600}
+  .ch .kind{margin-left:auto;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+  .head{font-family:'Inter',system-ui,sans-serif;font-size:21px;line-height:1.2;margin:6px 0 4px}
+  .card.done .head{color:var(--ok)}
+  .card.cancel .head{color:var(--err)}
+  .note{color:var(--muted);font-size:14px}
+  .steps{display:flex;gap:4px;margin:14px 0 6px}
+  .steps i{flex:1;height:6px;border-radius:3px;background:#e3e9f5}
+  .steps i.on{background:var(--blue)}
+  .card.done .steps i{background:var(--ok)}
+  .card.cancel .steps i{background:#f2c4bf}
+  .slbl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-weight:600;gap:4px}
+  .slbl span{flex:1;text-align:center}.slbl span:first-child{text-align:left}.slbl span:last-child{text-align:right}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-top:12px;font-size:14px}
+  .kv b{color:var(--muted);font-weight:600}
+  .kv div{min-width:0;overflow-wrap:anywhere}
+  .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .pay{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--warn-bg);color:var(--warn);font-weight:600}
+  .code{font-family:'Inter',system-ui,sans-serif;font-size:44px;letter-spacing:.18em;text-align:center;margin:8px 0 2px}
+  .wait{display:flex;align-items:center;gap:8px;justify-content:center;color:var(--muted);font-size:14px;margin-top:12px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--blue);animation:p 1.2s infinite}
+  @keyframes p{0%,100%{opacity:.25}50%{opacity:1}}
+  .me{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .me .ph{font-weight:700}
+  .me .btn{margin-left:auto}
+  .tl{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .tl h3{font-size:14px;margin:0 0 8px;font-weight:700}
+  .tl .day{font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+  .ev{position:relative;padding:0 0 12px 22px}
+  .ev:before{content:'';position:absolute;left:5px;top:6px;bottom:-6px;width:2px;background:#e3e9f5}
+  .ev:last-child:before{display:none}
+  .ev:after{content:'';position:absolute;left:0;top:4px;width:12px;height:12px;border-radius:50%;background:#c7d2ec;border:2px solid #fff;box-shadow:0 0 0 1px #c7d2ec}
+  .ev.first:after{background:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+  .card.done .ev.first:after{background:var(--ok);box-shadow:0 0 0 1px var(--ok)}
+  .ev .t{font-weight:600;font-size:14.5px}
+  .ev .t small{font-weight:500;color:var(--muted);margin-left:6px}
+  .ev .pl{font-size:13px;color:var(--muted);margin-top:1px}
+  .ev .rs{font-size:13px;color:var(--err);margin-top:2px}
+  .tl .more{border:0;background:none;color:var(--blue);font-weight:600;padding:2px 0;cursor:pointer;font-size:13.5px}
+  /* ВЫЗОВ КУРЬЕРА (11.12.2026): частное лицо оформляет забор сам; магазин-партнёр — к ассистенту в WhatsApp или звонком */
+  .who{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .whob{border:1.5px solid var(--line);background:#fff;border-radius:16px;padding:16px 12px;cursor:pointer;font-weight:700;font-size:16px;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center}
+  .whob .ic{font-size:26px;line-height:1}
+  .whob small{font-weight:500;color:var(--muted);font-size:12.5px}
+  .whob:active{border-color:var(--blue);background:#f2f5fd}
+  .fl{margin-top:14px}
+  .fl>label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+  .seg{display:flex;gap:6px;padding:4px;background:#e9eef8;border-radius:13px}
+  .seg button{flex:1;border:0;background:transparent;border-radius:10px;min-height:42px;font-weight:600;color:var(--muted);cursor:pointer;line-height:1.2;padding:6px 4px}
+  .seg button small{display:block;font-weight:500;font-size:11.5px}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px -4px rgba(20,30,60,.35)}
+  .seg button:disabled{opacity:.45;cursor:default}
+  .sizes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .sz{border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:10px 6px;cursor:pointer;text-align:center}
+  .sz b{display:block;font-size:20px;font-family:'Inter',system-ui,sans-serif}
+  .sz span{display:block;font-size:12px;color:var(--muted)}
+  .sz i{display:block;font-style:normal;font-weight:700;margin-top:4px;font-size:14px}
+  .sz.on{border-color:var(--blue);background:#f2f5fd}
+  .sz em{display:block;font-style:normal;font-size:11.5px;color:var(--muted);margin-top:2px}
+  select.inp{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--soft);font-size:16px;outline:none;-webkit-appearance:none;appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,#7a849c 50%),linear-gradient(135deg,#7a849c 50%,transparent 50%);background-position:calc(100% - 20px) 21px,calc(100% - 15px) 21px;background-size:5px 5px;background-repeat:no-repeat}
+  .sec2{margin-top:20px;font-size:15px;font-weight:800;color:var(--ink,#0e1836)}
+  .ph-row{display:flex;gap:8px;flex-wrap:wrap}
+  .ph-it{position:relative;width:76px;height:76px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+  .ph-it img{width:100%;height:100%;object-fit:cover;display:block}
+  .ph-it button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(14,24,54,.7);color:#fff;font-size:13px;line-height:22px;padding:0;cursor:pointer}
+  .ph-add{width:76px;height:76px;border-radius:12px;border:1.5px dashed #b9c3da;background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:var(--muted);cursor:pointer;gap:2px}
+  .ph-add b{font-size:22px;line-height:1;color:var(--blue)}
+  .when{margin-top:8px;font-size:14px;color:var(--ink);font-weight:600}
+  .sum{margin-top:16px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:var(--soft)}
+  .sum b{font-family:'Inter',system-ui,sans-serif;font-size:24px}
+  .btn.yel{background:#ffc21a;border-color:#ffc21a;color:#0e1836;font-size:17px;height:54px;border-radius:14px;width:100%;margin-top:14px}
+  .btn.yel:hover{background:#ffb800}
+  input.pw{letter-spacing:.02em}
+  .pa-tabs{display:flex;gap:6px;padding:4px;background:#e9eef8;border-radius:13px;margin-top:14px}
+  .pa-tabs button{flex:1;border:0;background:transparent;border-radius:10px;min-height:44px;font-weight:700;color:var(--muted);cursor:pointer;font-size:15px}
+  .pa-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px -4px rgba(20,30,60,.35)}
+  .chat{margin-top:10px;border:1px solid var(--line);border-radius:16px;background:var(--soft);padding:10px;max-height:52vh;min-height:150px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+  .cm{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14.5px;line-height:1.4;white-space:normal;word-wrap:break-word}
+  .cm.ai{background:#fff;border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+  .cm.me{background:#1d3aa9;color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+  .cm.err{background:#fde9e7;color:#9a1d12;border-color:#f3c3bd}
+  .cm.typing{color:var(--muted);font-style:italic}
+  .co{margin-top:7px;padding:8px 10px;border-radius:10px;background:#eaf7ee;color:#14532d;font-size:13.5px}
+  .co b{font-size:15px;letter-spacing:.02em}
+  .chat-in{display:flex;gap:8px;margin-top:8px;align-items:flex-end}
+  .chat-in textarea{flex:1;min-height:48px;max-height:160px;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;resize:none;background:#fff;outline:none}
+  .chat-in .btn{height:48px;min-width:48px;padding:0 14px}
+  .pk-day{margin-top:14px;font-size:13px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .pa-it.pk{cursor:pointer}
+  .pa-it.pk .r1 .arr{margin-left:6px;color:var(--muted);transition:transform .15s}
+  .pa-it.pk.open .r1 .arr{transform:rotate(90deg)}
+  .pk-ords{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+  .pk-o{padding:7px 0;border-bottom:1px solid #eef1f7;font-size:13.5px}
+  .pk-o:last-child{border-bottom:0}
+  .pk-o .t{display:flex;gap:8px;font-weight:700}
+  .pk-o .t .s{margin-left:auto;font-weight:600;color:#1d3aa9;font-size:12.5px;text-align:right}
+  .pk-o .d{color:var(--muted);margin-top:2px}
+  .tabs.only{display:none}
+  .pa-h{display:flex;align-items:center;gap:8px}
+  .pa-h h2{font-size:20px;margin:0}
+  .pa-sec{margin-top:22px;font-size:16px;font-weight:800}
+  .pa-it{border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-top:8px;background:#fff}
+  .pa-it .r1{display:flex;gap:8px;align-items:baseline;font-weight:700}
+  .pa-it .r1 .s{margin-left:auto;font-size:12.5px;font-weight:700;color:#1d3aa9;background:#eef2fc;border-radius:999px;padding:2px 9px;white-space:nowrap}
+  .pa-it .r2{font-size:13px;color:var(--muted);margin-top:3px}
+  .pa-ok{margin-top:12px;padding:10px 12px;border-radius:12px;background:#e7f6ec;color:#17733a;font-weight:600}
+  .me2{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border-radius:12px;background:var(--ok-bg);color:var(--ok);font-weight:600}
+  .me2 button{margin-left:auto;border:0;background:none;color:var(--blue);font-weight:600;cursor:pointer;font-size:13px}
+  .done-ic{font-size:46px;text-align:center}
+  .empty{text-align:center;color:var(--muted);padding:24px 8px}
+  .foot{margin-top:28px;font-size:12.5px;color:var(--muted);text-align:center}
+  .foot a{color:var(--muted)}
+  @media(max-width:480px){.tab{padding:10px 4px;font-size:14px;line-height:1.2}.hero h1{font-size:24px}.row{flex-direction:column}.row .btn{width:100%}}
+  /* ═══ НОВЫЙ ВИД ПО ВЕКТОРНОМУ МАКЕТУ ВЛАДЕЛЬЦА (11.12.2026): синяя шапка с вкладками, белый лист, шрифт Inter ═══ */
+  :root{--ink:#0f1a3a;--line:#e1e6f1;--soft:#f5f7fc;--blue:#2c46c8;--blue-dk:#2238a8;--muted:#5d6984;--wa:#24a259}
+  body{background:#fff;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15.5px;color:var(--ink)}
+  h1,h2,h3,.head,.code,.sz b,.sum b{font-family:'Inter',system-ui,sans-serif;letter-spacing:-.02em}
+  h1,h2,.head{font-weight:800}
+  .hd{position:relative;overflow:hidden;color:#fff;background:linear-gradient(180deg,#2744b0 0%,#183597 55%,#0e2a86 100%);padding-top:env(safe-area-inset-top)}
+  .hd::before{content:'';position:absolute;width:min(560px,92vw);aspect-ratio:1;border-radius:50%;right:max(-240px,-40vw);top:-130px;background:rgba(150,175,240,.18)}
+  .hd-in{position:relative;max-width:720px;margin:0 auto;padding:20px 20px 62px}
+  .hd-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .hd-logo{height:30px;width:auto;display:block}
+  .hd .back{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 18px 0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;
+    font-size:15.5px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .hd .back svg{width:20px;height:20px}
+  .hd .back:active{background:rgba(255,255,255,.26)}
+  .hero h1{font-size:32px;line-height:1.12;margin:30px 0 10px}
+  .hero p{margin:0 0 24px;color:rgba(222,231,255,.84);font-size:16.5px;line-height:1.45}
+  .tabs{display:flex;gap:6px;padding:6px;margin:0;background:rgba(255,255,255,.12);border-radius:22px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:13px 6px 12px;border-radius:16px;
+    color:rgba(232,238,255,.86);font-weight:700;font-size:14.5px;line-height:1.15;transition:background .18s,color .18s;-webkit-tap-highlight-color:transparent}
+  .tab svg{width:22px;height:22px;flex:none}
+  .tab.on{background:#fff;color:#1c3392;box-shadow:0 10px 24px -12px rgba(4,14,60,.7)}
+  .tabs.only{display:none}
+  .sheet{position:relative;z-index:2;background:#fff;border-radius:30px 30px 0 0;margin-top:-34px;min-height:calc(100vh - 260px)}
+  .wrap{max-width:720px;margin:0 auto;padding:28px 20px calc(28px + env(safe-area-inset-bottom))}
+  .box{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
+  .box + .box,.box + .list{margin-top:18px}
+  .sh{font-size:26px;line-height:1.2;margin:0}
+  .sub{margin:6px 0 18px;color:var(--muted);font-size:16px}
+  input{height:58px;border:1.5px solid var(--line);border-radius:16px;background:var(--soft);font-size:17px;padding:0 16px;transition:border-color .15s,box-shadow .15s,background .15s}
+  input:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 4px rgba(44,70,200,.12)}
+  input::placeholder,textarea::placeholder{color:#9aa4bd}
+  select.inp{height:58px;border:1.5px solid var(--line);border-radius:16px;font-size:17px;background-color:var(--soft)}
+  .fl>label{font-size:14px;color:#46526d}
+  .btn{height:50px;border-radius:14px;border:1.5px solid var(--line)}
+  .btn.pri{background:var(--blue);border-color:var(--blue)}
+  .btn.pri:hover{background:var(--blue-dk)}
+  .btn.big{width:100%;height:60px;margin-top:14px;border-radius:18px;font-size:18px;font-weight:800;letter-spacing:-.01em}
+  .btn.pri.big{box-shadow:0 16px 30px -16px rgba(44,70,200,.75)}
+  .btn.wa{background:var(--wa);border-color:var(--wa);color:#fff}
+  .btn.wa.big{box-shadow:0 16px 30px -16px rgba(36,162,89,.8)}
+  .btn.wa svg{width:24px;height:24px}
+  .btn.yel{height:60px;border-radius:18px;font-weight:800;box-shadow:0 16px 30px -18px rgba(214,150,0,.9)}
+  .btn:active{transform:translateY(1px)}
+  /* поиск по номеру */
+  .sf{position:relative}
+  .sf input{padding:0 54px 0 50px;font-size:16.5px}
+  .sf-i{position:absolute;left:17px;top:50%;transform:translateY(-50%);width:22px;height:22px;color:#7c87a3;pointer-events:none}
+  .sf-i svg{width:22px;height:22px;display:block}
+  .sf-scan{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:#1d3aa9;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .sf-scan svg{width:26px;height:26px}
+  .sf-scan:active{background:#e8edfb}
+  .fmts{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .fmts-l{width:100%;font-size:15px;font-weight:600;color:var(--muted)}
+  .fmts span{padding:7px 11px;border-radius:11px;background:#eef2fb;color:#33405e;font-size:14.5px;font-weight:500;font-variant-numeric:tabular-nums}
+  .nonum{margin-top:22px;width:100%;display:flex;align-items:center;gap:14px;padding:16px 16px 16px 14px;border:0;border-radius:20px;background:#fff6db;color:#5b4300;
+    font-size:16.5px;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .nonum .ic{width:52px;height:52px;border-radius:15px;background:#ffc21a;color:#14205a;display:flex;align-items:center;justify-content:center;flex:none}
+  .nonum .ic svg{width:24px;height:24px}
+  .nonum .tx{flex:1;line-height:1.35}
+  .nonum .tx b{color:#13237a}
+  .nonum .chev{width:22px;height:22px;color:#9a6b00;flex:none}
+  .nonum:active{background:#ffefc0}
+  #pTrack:has(#tList .card) .nonum{display:none}
+  /* телефон с флагом и +7 */
+  .phf{display:flex;align-items:center;height:60px;border:1.5px solid var(--line);border-radius:16px;background:var(--soft);transition:border-color .15s,box-shadow .15s,background .15s}
+  .phf:focus-within{border-color:var(--blue);background:#fff;box-shadow:0 0 0 4px rgba(44,70,200,.12)}
+  .phf-p{display:flex;align-items:center;gap:8px;padding:0 13px 0 16px;height:30px;border-right:1.5px solid #dfe4ef;font-weight:700;font-size:18px;color:var(--ink);flex:none}
+  .phf-p .kz{width:24px;height:17px;display:block}
+  .phf input{border:0;background:transparent;height:100%;box-shadow:none;padding:0 14px;font-size:18px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+  .phf input:focus{box-shadow:none;background:transparent}
+  .safe{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:12px;color:var(--muted);font-size:14.5px;font-weight:500}
+  .safe svg{width:17px;height:17px;color:#7c87a3}
+  .ticks{margin-top:20px;padding:18px;border-radius:20px;background:var(--soft);display:flex;flex-direction:column;gap:14px}
+  .ticks div{display:flex;align-items:center;gap:14px;font-size:16.5px;font-weight:500}
+  .ticks i{width:32px;height:32px;border-radius:50%;background:#e2f3e7;color:#1f7a3a;display:flex;align-items:center;justify-content:center;flex:none}
+  .ticks i svg{width:16px;height:16px}
+  .code{font-size:46px;font-weight:800;letter-spacing:.2em}
+  /* кто отправляет */
+  .who{grid-template-columns:1fr;gap:14px;margin-top:18px}
+  .whob{flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;padding:16px;border:1.5px solid var(--line);border-radius:22px;background:#fff;text-align:left;font-size:17px;transition:border-color .15s,background .15s}
+  .whob.pri{border:2px solid var(--blue);background:#f4f6fe}
+  .whob:hover{border-color:var(--blue)}
+  .whob .ic{width:58px;height:58px;border-radius:17px;display:flex;align-items:center;justify-content:center;flex:none;font-size:0}
+  .whob .ic svg{width:28px;height:28px}
+  .whob .ic-o{background:#fff1d8;color:#b06a00}
+  .whob .ic-b{background:#e8edfb;color:var(--blue)}
+  .whob .tx{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+  .whob .tx b{font-size:18.5px;font-weight:800;color:var(--ink)}
+  .whob .tx small{font-size:15px;font-weight:500;color:var(--muted)}
+  .whob .chev{width:22px;height:22px;color:#a0a9c0;flex:none}
+  .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+  .facts div{padding:13px 12px;border-radius:18px;background:var(--soft);min-width:0}
+  .facts b{display:block;font-size:19px;font-weight:800;line-height:1.2;color:var(--ink);white-space:nowrap;letter-spacing:-.02em}
+  .facts span{display:block;font-size:14px;color:var(--muted);font-weight:500;margin-top:2px;line-height:1.3}
+  /* помощь и подвал */
+  .help{margin-top:34px}
+  .help-l{font-size:15px;font-weight:700;color:var(--muted);margin-bottom:12px}
+  .help-b{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .hb{height:58px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;font-weight:800;text-decoration:none;-webkit-tap-highlight-color:transparent}
+  .hb svg{width:23px;height:23px}
+  .hb-wa{background:#e4f4e9;color:#16692f}
+  .hb-call{background:#eef1fa;color:#1c3392}
+  .hb:active{filter:brightness(.96)}
+  .foot{margin-top:18px;color:#8e98b0;font-size:14px}
+  .foot a{color:#8e98b0;text-decoration:underline}
+  /* карточки посылок */
+  .card{border-color:#e6eaf3;border-radius:22px;box-shadow:0 14px 34px -26px rgba(15,26,70,.45)}
+  .head{font-size:22px}
+  .steps i{height:7px}
+  .msg{border-radius:14px}
+  /* сканер штрих-кода */
+  .scan{position:fixed;inset:0;z-index:200;background:#000;display:flex;align-items:center;justify-content:center}
+  .scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .scan-fr{position:relative;width:min(78vw,340px);height:150px;border-radius:20px;box-shadow:0 0 0 2000px rgba(0,0,0,.45);border:3px solid rgba(255,255,255,.9)}
+  .scan-fr i{position:absolute;left:12px;right:12px;top:50%;height:2px;background:#ff4d4d;box-shadow:0 0 12px #ff4d4d;animation:scl 1.6s ease-in-out infinite}
+  @keyframes scl{0%,100%{transform:translateY(-55px)}50%{transform:translateY(55px)}}
+  .scan-t{position:absolute;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));text-align:center;color:#fff;font-weight:700;font-size:16px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+  .scan-x{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:20px;cursor:pointer}
+  @media(min-width:760px){.hd-in{padding-bottom:72px}.hero h1{font-size:38px}.sheet{min-height:0}}
+  @media(max-width:380px){.hero h1{font-size:28px}.tab{font-size:13.5px}.facts b{font-size:16px}.hb{font-size:16px}}
+  @media(max-width:480px){.tab{padding:12px 4px 11px}}
+  /* ═══ КАБИНЕТ МАГАЗИНА — макет владельца jyldam_partner_flow_vector (14.12.2026): своя шапка, нижняя панель, вызов курьера одной кнопкой, заказ формой ═══ */
+  body.shop-on .hd,body.shop-on .sheet,body.shop-on #swipeHint{display:none}
+  body.shop-on{background:#f1f3f9}
+  .sa-appbar{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#fff;border-bottom:1px solid #e3e7f1;font:500 13px/1.25 Inter,system-ui,sans-serif;color:#26304a}
+  .sa-appbar img{width:30px;height:30px;border-radius:8px;flex:0 0 auto}
+  .sa-appbar span{flex:1;min-width:0;display:flex;flex-direction:column}
+  .sa-appbar small{color:#6b7590;font-size:12px}
+  .sa-appbar a{flex:0 0 auto;background:#2443b4;color:#fff;text-decoration:none;font-weight:700;padding:6px 12px;border-radius:999px;font-size:13px}
+  .sa-appbar button{flex:0 0 auto;border:0;background:none;color:#8a93ab;font-size:15px;padding:4px 6px;cursor:pointer}
+  #shopApp{min-height:100vh;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .sa-hd{position:relative;overflow:hidden;color:#fff;background:linear-gradient(165deg,#3159d0 0%,#2443b4 50%,#16349a 100%);padding-top:env(safe-area-inset-top)}
+  .sa-hd::before{content:'';position:absolute;width:420px;height:420px;border-radius:50%;right:-150px;top:-120px;background:rgba(160,185,245,.14)}
+  .sa-city{position:absolute;right:0;bottom:0;width:58%;max-width:340px;height:auto;pointer-events:none}
+  .sa-hd-in{position:relative;max-width:720px;margin:0 auto;padding:18px 18px 76px}
+  .sa-top{display:flex;align-items:center;gap:10px}
+  .sa-logo{height:36px;width:auto;display:block;margin-right:auto}
+  .sa-ib{width:48px;height:48px;border-radius:15px;border:0;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;flex:none;-webkit-tap-highlight-color:transparent}
+  .sa-ib svg{width:23px;height:23px}
+  .sa-ib i{position:absolute;top:-5px;right:-5px;min-width:22px;height:22px;border-radius:11px;background:#ee3d2f;color:#fff;font-size:12.5px;font-weight:800;font-style:normal;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid #2b4cc1}
+  .sa-shop{margin-top:18px;display:inline-flex;align-items:center;gap:12px;padding:9px 16px 9px 9px;border-radius:18px;background:rgba(255,255,255,.15);border:0;color:#fff;cursor:pointer;max-width:100%;text-align:left;font:inherit;-webkit-tap-highlight-color:transparent}
+  .sa-shop .ic{width:46px;height:46px;border-radius:13px;background:#fff;color:#2443b4;display:flex;align-items:center;justify-content:center;flex:none}
+  .sa-shop .ic svg{width:24px;height:24px}
+  .sa-shop b{display:flex;align-items:center;gap:6px;font-size:17.5px;font-weight:800;line-height:1.2}
+  .sa-shop b svg{width:16px;height:16px;flex:none}
+  .sa-shop small{display:block;color:rgba(226,233,255,.82);font-size:14.5px;margin-top:1px}
+  .sa-shop .tx{min-width:0}
+  .sa-shop .tx b span,.sa-shop small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sa-body{position:relative;max-width:720px;margin:-52px auto 0;padding:0 14px;display:flex;flex-direction:column;gap:14px}
+  .sa-card{background:#fff;border-radius:26px;box-shadow:0 18px 44px -30px rgba(15,30,80,.5),0 1px 0 rgba(15,30,80,.03);padding:20px}
+  .sa-ttl{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:0}
+  .sa-err{padding:11px 13px;border-radius:14px;background:#fde9e7;color:#a3241a;font-weight:600;font-size:14.5px;margin-top:12px}
+  .sa-okm{padding:11px 13px;border-radius:14px;background:#e6f5ea;color:#17703a;font-weight:600;font-size:14.5px;margin-top:12px}
+  /* большая зелёная кнопка */
+  .sa-call{text-align:center;padding:34px 20px 22px}
+  .sa-go{position:relative;width:230px;height:230px;margin:0 auto;border:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;display:block}
+  .sa-go::before{content:'';position:absolute;inset:0;border-radius:50%;background:#eaf5ee}
+  .sa-go::after{content:'';position:absolute;inset:23px;border-radius:50%;background:radial-gradient(circle,#c6e6cf 55%,#d9efdf 100%)}
+  .sa-go span{position:absolute;inset:42px;border-radius:50%;z-index:1;background:linear-gradient(160deg,#3dcb72 0%,#24a556 60%,#1d9a4c 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    font-weight:800;font-size:15.5px;letter-spacing:.06em;box-shadow:0 18px 30px -16px rgba(20,120,60,.9);transition:transform .15s}
+  .sa-go span svg{width:50px;height:50px}
+  .sa-go:active span{transform:scale(.96)}
+  .sa-go:disabled{opacity:.7;cursor:default}
+  @keyframes saPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+  .sa-go::before{animation:saPulse 2.4s ease-in-out infinite}
+  .sa-call h2{font-size:30px;line-height:1.12;font-weight:800;letter-spacing:-.025em;margin:22px 0 4px}
+  .sa-call h2 em{display:block;font-style:normal;color:#1f9a4d}
+  .sa-call p{margin:4px 0 0;color:#5d6984;font-size:16.5px}
+  .sa-note{display:flex;gap:10px;text-align:left;margin-top:20px;padding:14px 16px;border-radius:18px;background:#e5f3e9;color:#1e6b3a;font-size:15px;line-height:1.4}
+  .sa-note svg{width:19px;height:19px;flex:none;margin-top:1px}
+  .sa-note b{display:block;color:#165a2e}
+  /* заявка на забор */
+  .sa-pk{display:flex;align-items:center;gap:14px;padding:16px 18px}
+  .sa-pk .ic{width:58px;height:58px;border-radius:17px;background:#fff1da;color:#b86c00;display:flex;align-items:center;justify-content:center;flex:none}
+  .sa-pk .ic svg{width:29px;height:29px}
+  .sa-pk .tx{flex:1;min-width:0}
+  .sa-pk .tx small{display:block;color:#5d6984;font-size:14px}
+  .sa-pk .tx b{display:block;font-size:19.5px;font-weight:800;letter-spacing:-.02em;line-height:1.25}
+  .sa-pk .tx span{display:block;color:#5d6984;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sa-pk .rt{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none}
+  .sa-bdg{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;font-size:13.5px;font-weight:800;white-space:nowrap}
+  .sa-bdg.warn{background:#ffecc8;color:#8a5600}
+  .sa-bdg.ok{background:#e2f4e7;color:#17703a}
+  .sa-bdg.blue{background:#e7ecfb;color:#2443b4}
+  .sa-bdg.err{background:#fde3df;color:#b02a1c}
+  .sa-bdg.grey{background:#eef0f5;color:#5d6984}
+  .sa-lnk{border:0;background:none;padding:0;color:#2443b4;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}
+  .sa-pked{padding:0 18px 18px;margin-top:-4px}
+  .sa-pked label{display:block;font-size:13.5px;font-weight:700;color:#5d6984;margin:10px 0 5px}
+  .sa-pked input{height:50px;border-radius:14px;font-size:16px}
+  .sa-pked .row2{display:flex;gap:10px;margin-top:12px}
+  .sa-pked .row2 .btn{flex:1;height:48px}
+  /* форма заказа */
+  .sa-fh{display:flex;align-items:center;gap:14px;padding-bottom:18px;border-bottom:1px solid #eceff6}
+  .sa-fh .ic{width:54px;height:54px;border-radius:16px;background:#e9eefb;color:#2443b4;display:flex;align-items:center;justify-content:center;flex:none}
+  .sa-fh .ic svg{width:27px;height:27px}
+  .sa-fh .ic.ok{background:#e2f4e7;color:#1f8a46}
+  .sa-fh .tx{flex:1;min-width:0}
+  .sa-fh .tx small{display:block;color:#5d6984;font-size:14.5px;margin-top:2px}
+  .sa-sec{padding:18px 0;border-bottom:1px solid #eceff6}
+  .sa-sec:last-of-type{border-bottom:0}
+  .sa-sh{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .sa-sh i{width:30px;height:30px;border-radius:50%;background:#2443b4;color:#fff;font-style:normal;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;flex:none}
+  .sa-sh b{font-size:19px;font-weight:800;letter-spacing:-.015em}
+  .sa-sh .sa-bdg{margin-left:auto;height:28px;font-size:12.5px}
+  .sa-paste{padding:12px;border-radius:20px;background:#f0f3fa}
+  .sa-paste textarea{width:100%;min-height:74px;border:1.5px dashed #c5cee3;border-radius:15px;background:#fff;padding:12px 14px;font:inherit;font-size:16px;line-height:1.4;resize:none;outline:none;color:#0f1a3a}
+  .sa-paste textarea:focus{border-color:#2443b4}
+  .sa-paste .bar{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .sa-paste .bar span{flex:1;font-size:13.5px;color:#6b7590}
+  .sa-pbtn{height:44px;padding:0 18px;border:0;border-radius:999px;background:#1d3a9e;color:#fff;font:inherit;font-weight:800;font-size:15px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;flex:none}
+  .sa-pbtn svg{width:18px;height:18px}
+  .sa-pbtn:disabled{opacity:.6}
+  .sa-fr{display:flex;align-items:center;gap:12px;min-height:54px;border-bottom:1px solid #eef1f7}
+  .sa-fr:last-child{border-bottom:0}
+  .sa-kpn{margin-top:8px;padding:10px 12px;border-radius:12px;background:#eef3ff;color:#1c3fa6;font-size:13.5px;line-height:1.4}
+  .sa-kpn .bad{color:#c0392b;font-weight:600}
+  .sa-kpn .kpb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .sa-kpn .kpb button{border:1px solid #c9d6f5;background:#fff;color:#1c3fa6;border-radius:999px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+  .sa-ck{width:22px;height:22px;border-radius:50%;flex:none;border:2px solid #d3d9e6;display:flex;align-items:center;justify-content:center}
+  .sa-ck.on{border:0;background:#22a057;color:#fff}
+  .sa-ck svg{width:13px;height:13px}
+  .sa-fr label{width:76px;flex:none;color:#5d6984;font-size:15px}
+  .sa-fr input{flex:1;min-width:0;height:44px;border:0;background:transparent;padding:0;font-weight:700;font-size:16.5px;border-radius:0;box-shadow:none!important;color:#0f1a3a}
+  .sa-fr input:focus{background:transparent}
+  .sa-fr input::placeholder{font-weight:500;color:#a6aec2}
+  .sa-fr .pen{width:20px;height:20px;color:#a6aec2;flex:none}
+  .sa-dvs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .sa-dv{border:1.5px solid #dde3ef;border-radius:20px;background:#fff;padding:14px;text-align:left;font:inherit;color:#0f1a3a;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .sa-dv.on{border:2px solid #2443b4;background:#eff3fd;padding:13.5px}
+  .sa-dv .t{display:flex;align-items:center;gap:10px}
+  .sa-dv .t .ic{width:42px;height:42px;border-radius:13px;background:#e9eefb;color:#2443b4;display:flex;align-items:center;justify-content:center;flex:none}
+  .sa-dv.on .t .ic{background:#2443b4;color:#fff}
+  .sa-dv .t .ic svg{width:22px;height:22px}
+  .sa-dv .t b{display:block;font-size:17px;font-weight:800;line-height:1.15}
+  .sa-dv.on .t b{color:#2443b4}
+  .sa-dv .t small{display:block;color:#5d6984;font-size:13px}
+  .sa-dv .p{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-top:12px}
+  .sa-dv .p b{font-size:22px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+  .sa-dv .p small{color:#5d6984;font-size:13px;white-space:nowrap}
+  .sa-sz{display:flex;align-items:center;gap:8px;margin-top:14px}
+  .sa-sz>span{width:70px;color:#5d6984;font-size:15px;flex:none}
+  .sa-sz button{flex:1;height:46px;border-radius:14px;border:1.5px solid #dde3ef;background:#f6f8fc;font:inherit;font-weight:800;font-size:16px;color:#5d6984;cursor:pointer}
+  .sa-sz button.on{background:#1d3a9e;border-color:#1d3a9e;color:#fff}
+  .sa-trk{display:flex;align-items:center;gap:12px;margin-top:14px;padding:13px 14px;border-radius:18px;border:1.5px dashed #ccd4e6;background:#f6f8fc}
+  .sa-trk .ic{width:44px;height:44px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none;color:#0f1a3a}
+  .sa-trk .ic svg{width:26px;height:26px}
+  .sa-trk .tx{flex:1;min-width:0}
+  .sa-trk small{display:block;color:#5d6984;font-size:13.5px}
+  .sa-trk b{display:block;font-size:15.5px;font-weight:800;line-height:1.25;white-space:nowrap}.sa-trk .sa-bdg{flex:none}
+  .sa-trk em{display:block;font-style:normal;color:#8a93ab;font-size:13px}
+  .sa-seg{display:flex;gap:4px;padding:4px;border-radius:17px;background:#eef1f8}
+  .sa-seg button{flex:1;height:46px;border:0;border-radius:14px;background:transparent;font:inherit;font-size:16px;font-weight:700;color:#5d6984;cursor:pointer}
+  .sa-seg button.on{background:#fff;color:#2443b4;box-shadow:0 6px 16px -10px rgba(15,30,80,.6)}
+  .sa-rd{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:14px;border:1.5px solid #dde3ef;border-radius:18px;background:#fff;font:inherit;color:#0f1a3a;text-align:left;cursor:pointer}
+  .sa-rd.on{border:2px solid #2443b4;background:#eff3fd;padding:13.5px}
+  .sa-rd .r{width:22px;height:22px;border-radius:50%;border:2px solid #c5cde0;flex:none;position:relative;background:#fff}
+  .sa-rd.on .r{border-color:#2443b4}
+  .sa-rd.on .r::after{content:'';position:absolute;inset:4px;border-radius:50%;background:#2443b4}
+  .sa-rd .ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:none;font-weight:900;font-size:17px}
+  .sa-rd .ic.kaspi{background:#f14635;color:#fff}
+  .sa-rd .ic.cash{color:#1f9a4d}
+  .sa-rd .ic svg{width:26px;height:26px}
+  .sa-rd b{display:block;font-size:16.5px;font-weight:800;line-height:1.2}
+  .sa-rd small{display:block;color:#5d6984;font-size:13.5px}
+  .sa-ok{display:flex;gap:12px;margin-top:12px;padding:14px 16px;border-radius:18px;background:#e5f3e9;color:#1f6b3b}
+  .sa-ok i{width:24px;height:24px;border-radius:50%;background:#22a057;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;font-style:normal}
+  .sa-ok i svg{width:14px;height:14px}
+  .sa-ok b{display:block;font-size:16.5px;color:#175a2f}
+  .sa-ok small{display:block;font-size:14px}
+  .sa-foot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-top:18px;border-top:1px solid #eceff6}
+  .sa-foot span{color:#5d6984;font-size:16px}
+  .sa-foot b{font-size:27px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+  .sa-save{width:100%;height:60px;margin-top:14px;border:0;border-radius:18px;background:#1d3a9e;color:#fff;font:inherit;font-size:18.5px;font-weight:800;cursor:pointer;box-shadow:0 16px 30px -18px rgba(29,58,158,.9)}
+  .sa-save:disabled{opacity:.6}
+  .sa-x{border:0;background:none;color:#5d6984;font:inherit;font-weight:700;font-size:15px;padding:10px 0 0;width:100%;cursor:pointer}
+  /* сохранён */
+  .sa-tr{display:flex;align-items:center;gap:14px;margin-top:16px;padding:14px 14px 14px 18px;border-radius:20px;background:#f2f4fa}
+  .sa-tr>svg{width:30px;height:30px;flex:none}
+  .sa-tr .tx{flex:1;min-width:0}
+  .sa-tr small{display:block;color:#5d6984;font-size:14px}
+  .sa-tr b{display:block;font-size:21px;font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .sa-cp{width:50px;height:50px;border-radius:14px;border:0;background:#fff;color:#2443b4;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+  .sa-cp svg{width:22px;height:22px}
+  .sa-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .sa-chips span{height:36px;padding:0 14px;border-radius:12px;background:#eef1f8;color:#46526d;font-size:15px;font-weight:600;display:inline-flex;align-items:center}
+  .sa-acts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+  .sa-acts button{height:56px;border-radius:16px;border:0;font:inherit;font-size:17px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+  .sa-acts svg{width:21px;height:21px}
+  .sa-acts .p{background:#1d3a9e;color:#fff}
+  .sa-acts .s{background:#eef1fb;color:#1d3a9e}
+  .sa-new{width:100%;height:64px;border:0;border-radius:22px;background:#ffc21a;color:#14205a;font:inherit;font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:12px;cursor:pointer;box-shadow:0 16px 30px -18px rgba(214,150,0,.9)}
+  .sa-new svg{width:24px;height:24px}
+  .sa-list h3{display:flex;align-items:center;margin:0 0 4px;font-size:19px;font-weight:800}
+  .sa-list h3 button{margin-left:auto}
+  .sa-li{display:flex;align-items:center;gap:13px;padding:13px 0;border-bottom:1px solid #eef1f7;cursor:pointer}
+  .sa-li:last-child{border-bottom:0}
+  .sa-li .ic{width:46px;height:46px;border-radius:14px;background:#eef1fb;color:#2443b4;display:flex;align-items:center;justify-content:center;flex:none}
+  .sa-li .ic svg{width:22px;height:22px}
+  .sa-li .tx{flex:1;min-width:0}
+  .sa-li .tx b{display:block;font-size:16.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sa-li .tx small{display:block;color:#5d6984;font-size:14px}
+  .sa-det{padding:2px 0 14px 59px;font-size:14.5px;color:#46526d;border-bottom:1px solid #eef1f7}
+  .sa-det div{margin-top:3px}
+  .sa-det .btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .sa-det .btns button,.sa-det .btns a{height:40px;padding:0 14px;border-radius:12px;border:0;background:#eef1fb;color:#1d3a9e;font:inherit;font-weight:700;font-size:14.5px;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+  .sa-more{display:block;text-align:center;margin-top:12px;font-size:14.5px;color:#5d6984}
+  .sa-more button{color:#2443b4;font-weight:700}
+  /* посылки, финансы, профиль */
+  .sa-vh{font-size:26px;font-weight:800;letter-spacing:-.025em;margin:0 0 4px}
+  .sa-srch{position:relative;margin-top:14px}
+  .sa-srch input{padding-left:46px;height:52px;font-size:16px;border-radius:16px}
+  .sa-srch svg{position:absolute;left:15px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:#7c87a3}
+  .sa-day{margin-top:14px;font-size:13px;font-weight:800;color:#8a93ab;text-transform:uppercase;letter-spacing:.04em}
+  .sa-mon{display:flex;align-items:center;gap:10px}
+  .sa-mon b{flex:1;text-align:center;font-size:18px;font-weight:800;text-transform:capitalize}
+  .sa-mon button{width:44px;height:44px;border-radius:14px;border:0;background:#eef1f8;color:#1d3a9e;font-size:20px;font-weight:800;cursor:pointer}
+  .sa-kp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .sa-kp div{padding:14px;border-radius:18px;background:#f3f5fa;min-width:0}
+  .sa-kp div.big{grid-column:1/-1;background:linear-gradient(160deg,#2f55c9,#1d3a9e);color:#fff}
+  .sa-kp small{display:block;font-size:13.5px;color:#5d6984;font-weight:600}
+  .sa-kp div.big small{color:rgba(226,233,255,.85)}
+  .sa-kp b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sa-kp em{display:block;font-style:normal;font-size:13px;color:#7c87a3;margin-top:1px}
+  .sa-kp div.big em{color:rgba(226,233,255,.85)}
+  .sa-kp .red b{color:#b02a1c}
+  .sa-inv{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #eef1f7;font-size:14.5px}
+  .sa-inv:last-child{border-bottom:0}
+  .sa-inv .tx{flex:1;min-width:0}
+  .sa-inv .tx b{display:block;font-size:16px}
+  .sa-inv .tx small{color:#5d6984}
+  .sa-pr{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+  .sa-pr th,.sa-pr td{padding:9px 6px;border-bottom:1px solid #eef1f7;text-align:right}
+  .sa-pr th:first-child,.sa-pr td:first-child{text-align:left}
+  .sa-pr th{color:#8a93ab;font-size:13px;font-weight:700}
+  .sa-pr td{font-weight:700}
+  .sa-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin-top:12px;font-size:15px}
+  .sa-kv span{color:#5d6984}
+  .sa-kv b{font-weight:700;min-width:0;overflow-wrap:anywhere}
+  .sa-mb{display:flex;align-items:center;gap:12px;width:100%;padding:14px 4px;border:0;border-bottom:1px solid #eef1f7;background:none;font:inherit;font-size:16.5px;font-weight:700;color:#0f1a3a;text-align:left;cursor:pointer;text-decoration:none}
+  .sa-mb:last-child{border-bottom:0}
+  .sa-mb .ic{width:42px;height:42px;border-radius:13px;background:#eef1fb;color:#2443b4;display:flex;align-items:center;justify-content:center;flex:none}
+  .sa-mb .ic svg{width:21px;height:21px}
+  .sa-mb.red{color:#b02a1c}
+  .sa-mb.red .ic{background:#fde3df;color:#b02a1c}
+  .sa-mb small{display:block;font-weight:500;color:#5d6984;font-size:13.5px}
+  .sa-mb .chev{margin-left:auto;width:18px;height:18px;color:#a6aec2;flex:none}
+  .sa-load{padding:30px 0;text-align:center;color:#8a93ab}
+  #shopApp .chat{max-height:none;min-height:220px;height:46vh}
+  /* нижняя панель */
+  .sa-nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid #e3e7f0;padding-bottom:env(safe-area-inset-bottom)}
+  .sa-nav-in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+  .sa-nav button{height:70px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:#8a93ab;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .sa-nav button svg{width:26px;height:26px}
+  .sa-nav button.on{color:#1d3a9e;font-weight:800}
+  .sa-toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:#14205a;color:#fff;font-weight:600;font-size:15px;box-shadow:0 14px 30px -14px rgba(0,0,0,.6)}
+  /* накладная — этикетка 100×150 по макету 16.12.2026 */
+  #saPrint{position:fixed;inset:0;z-index:300;background:#e9ecf3;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 12px 30px}
+  .sa-wb{width:100mm;height:150mm;margin:0 auto;background:#fff;color:#000;display:flex;flex-direction:column;box-shadow:0 10px 30px -20px rgba(0,0,0,.6);font-family:Inter,system-ui,sans-serif;overflow:hidden;box-sizing:border-box}
+  .sa-wb *{box-sizing:border-box}
+  .sa-wb .wh{background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:4mm 5mm;flex:none}
+  .sa-wb .wh img{height:9.5mm;width:auto;display:block}
+  .sa-wb .wh .d{text-align:right;line-height:1.15}.sa-wb .wh .d small{display:block;font-size:6.5pt;font-weight:800;letter-spacing:.22em;color:#bbb}.sa-wb .wh .d b{font-size:12pt;font-weight:800}
+  .sa-wb .wr{display:flex;border-bottom:.8mm solid #000;flex:none}
+  .sa-wb .wr .to{flex:1;min-width:0;padding:3.2mm 4mm;border-right:.8mm solid #000}
+  .sa-wb .lb{display:block;font-size:6.5pt;font-weight:800;letter-spacing:.2em}
+  .sa-wb .wr .to b{display:block;font-size:17pt;font-weight:800;line-height:1.1;margin:1mm 0;white-space:nowrap;overflow:hidden}
+  .sa-wb .wr .to span{font-size:9.5pt;font-weight:700}
+  .sa-wb .sq{width:21mm;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .sa-wb .sq b{font-size:34pt;font-weight:900;line-height:1}.sa-wb .sq small{font-size:5.5pt;font-weight:800;letter-spacing:.2em;margin-top:1mm}
+  .sa-wb .sq.k{background:#000;color:#fff}
+  .sa-wb .bc{padding:3mm 4mm 2.5mm;text-align:center;border-bottom:.8mm solid #000;flex:none}
+  .sa-wb .bc svg{display:block;margin:0 auto;height:16mm;width:auto;max-width:66mm}
+  .sa-wb .bc .n{font-size:18pt;font-weight:900;letter-spacing:.22em;margin-top:1mm;padding-left:.22em}
+  .sa-wb .bc .t{font-size:8pt;font-weight:700;margin-top:.5mm}
+  .sa-wb .rc{padding:2.8mm 5mm;border-bottom:.4mm solid #000;flex:none}
+  .sa-wb .rc .nm{font-size:14pt;font-weight:800;line-height:1.15;margin-top:1mm;overflow-wrap:anywhere}
+  .sa-wb .rc .ph{font-size:13pt;font-weight:800;margin-top:.5mm}
+  .sa-wb .rc .ad{font-size:10pt;margin-top:1mm;line-height:1.25;overflow-wrap:anywhere}
+  .sa-wb .sd{padding:2.4mm 5mm 2mm;flex:1;min-height:0;overflow:hidden}
+  .sa-wb .sd .nm{font-size:10.5pt;font-weight:800;margin-top:1.2mm}.sa-wb .sd .ad{font-size:9pt;margin-top:.5mm;line-height:1.25}
+  .sa-wb .py{margin:0 4mm;border-radius:2.5mm;flex:none;display:flex;align-items:center;gap:3mm;padding:3mm 4mm}
+  .sa-wb .py.ok{border:.8mm solid #000;justify-content:center;font-size:11.5pt;font-weight:800}
+  .sa-wb .py.ok svg{width:6mm;height:6mm;flex:none}
+  .sa-wb .py.cod{background:#000;color:#fff;justify-content:space-between}.sa-wb .py.cod span{font-size:10pt;font-weight:800;line-height:1.2}.sa-wb .py.cod b{font-size:20pt;font-weight:900;white-space:nowrap}
+  .sa-wb .ft{display:flex;justify-content:space-between;font-size:7pt;padding:2mm 5mm 2.5mm;flex:none}
+  .sa-wbb{max-width:378px;margin:14px auto 0;display:flex;gap:10px}
+  .sa-wbb button{flex:1;height:54px;border-radius:14px;border:0;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+  @media print{@page{size:100mm 150mm;margin:0}body.sa-printing>*:not(#saPrint){display:none!important}body.sa-printing{background:#fff!important}body.sa-printing #saPrint{position:static;background:#fff;padding:0;overflow:visible}.sa-wbb{display:none!important}.sa-wb{box-shadow:none;zoom:1!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  @media(max-width:380px){.sa-call h2{font-size:26px}.sa-go{width:210px;height:210px}.sa-dv .p b{font-size:19px}.sa-fr label{width:66px}}
+  @media(min-width:760px){.sa-hd-in{padding-bottom:84px}}
+  .sa-fh .ic{width:48px;height:48px}.sa-fh .sa-bdg{align-self:flex-start}.sa-fh .sa-ttl{white-space:nowrap;font-size:21px}
+  .sa-pk{gap:12px;padding:15px 16px}.sa-pk .ic{width:50px;height:50px}.sa-pk .tx b{font-size:17px;white-space:nowrap}.sa-pk .tx small{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sa-tr b{font-size:18px;white-space:nowrap;overflow-wrap:normal;letter-spacing:0}
+</style>
+</head>
+<body>
+<div id="swipeHint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div>
+<header class="hd"><div class="hd-in">
+  <div class="hd-top"><img class="hd-logo" src="assets/logo-white.svg" alt="Jyldam Logistics"><button class="back" type="button" id="topBack" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Назад</button></div>
+  <div class="hero"><h1 id="heroH">Где моя посылка?</h1><p id="heroP">Найдите заказ по номеру или все посылки по телефону.</p></div>
+  <div class="tabs"><button class="tab on" data-t="track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span>По номеру</span></button><button class="tab" data-t="my"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg><span>Мои посылки</span></button><button class="tab" data-t="courier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg><span>Курьер</span></button></div>
+</div></header>
+<main class="sheet"><div class="wrap">
+
+  <div id="pTrack">
+    <div class="box">
+      <div class="sf"><span class="sf-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></span><input id="q" placeholder="Номер заказа или трек-номер" autocomplete="off" inputmode="text" enterkeyhint="search"><button class="sf-scan" id="scanBtn" type="button" aria-label="Сканировать штрих-код"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M7.5 12h9"/></svg></button></div>
+      <button class="btn pri big" id="go" type="button">Найти посылку</button>
+      <div class="fmts"><div class="fmts-l">Подойдёт любой из форматов:</div><span>4703111</span><span>QE501234567KZ</span><span>8 747 …</span></div>
+      <div id="tMsg" class="msg hide"></div>
+      <button class="nonum" id="toMy" type="button"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg></span><span class="tx">Нет номера? <b>Все посылки по телефону</b></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div id="tList" class="list"></div>
+  </div>
+
+  <div id="pMy" class="hide">
+    <div id="mLogin" class="box">
+      <h2 class="sh">Все ваши посылки</h2>
+      <div class="sub">Введите номер, на который оформлен заказ.</div>
+      <div class="phf"><span class="phf-p"><svg class="kz" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="3" fill="#00AFCA"/><circle cx="15.5" cy="9" r="3.6" fill="#FEC50C"/><path d="M10.5 13.2c1.6 1 3.3 1.5 5 1.5s3.4-.5 5-1.5" stroke="#FEC50C" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M3.2 2.5v15" stroke="#FEC50C" stroke-width="1.4" stroke-dasharray="1.4 1.1"/></svg>+7</span><input id="ph" placeholder="(___) ___-__-__" inputmode="tel" autocomplete="tel-national"></div>
+      <button class="btn wa big" id="phGo" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2a9.7 9.7 0 0 0-8.4 14.6L2.2 21.8l5.1-1.3A9.7 9.7 0 1 0 12 2.2zm0 17.7a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 19.9zm4.4-6c-.2-.1-1.4-.7-1.7-.8-.2-.1-.4-.1-.5.1l-.8.9c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.6.3 2.7 2.7 0 0 0-.9 2c0 1.2.9 2.3 1 2.5.1.2 1.7 2.6 4.2 3.7 1.6.7 2.2.7 3 .6.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.6-.5z"/></svg>Получить код в WhatsApp</button>
+      <div class="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/></svg>Подтвердим, что номер ваш — без SMS</div>
+      <div id="mMsg" class="msg hide"></div>
+      <div class="ticks"><div><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Все заказы на этот номер</div><div><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Статус и где посылка сейчас</div><div><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>История доставок</div></div>
+    </div>
+    <div id="mCode" class="box hide" style="text-align:center">
+      <div class="hint" style="margin:0">Отправьте нам этот код в WhatsApp с номера <b id="cPh"></b></div>
+      <div class="code" id="cCode"></div>
+      <a class="btn wa" id="cWa" style="width:100%;margin-top:10px">Отправить код в WhatsApp</a>
+      <div class="hint">Откроется WhatsApp с готовым сообщением <b>«Вход в Jyldam: <span id="cCode2"></span>»</b> — нажмите в нём «Отправить» и вернитесь сюда. Страница откроется сама.</div>
+      <div class="hint" style="margin-top:8px">Не открылся WhatsApp? Напишите этот код сами на номер <a id="cNum" style="font-weight:700;color:#1d3aa9"></a> в WhatsApp — или <a id="cWa2" target="_blank" rel="noopener" style="color:#1d3aa9">откройте через сайт</a>.</div>
+      <div class="wait" id="cWait"><span class="dot"></span>Ждём сообщение…</div>
+      <div id="cMsg" class="msg hide"></div>
+      <button class="btn sm" id="cBack" style="margin-top:12px">Другой номер</button>
+    </div>
+    <div id="mShop" class="box hide"></div>
+    <div id="mList" class="hide">
+      <div class="me"><span>Телефон</span><span class="ph" id="mPh"></span><button class="btn sm" id="mOut">Выйти</button></div>
+      <div id="mItems" class="list"></div>
+    </div>
+  </div>
+
+  <div id="pCourier" class="hide">
+    <div id="ccWho" class="box">
+      <h2 class="sh">Кто отправляет?</h2>
+      <div class="who">
+        <button class="whob pri" type="button" data-who="private"><span class="ic ic-o"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg></span><span class="tx"><b>Частное лицо</b><small>Разовая отправка</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="whob" type="button" data-who="partner"><span class="ic ic-b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v9.5h16V10"/><path d="M3 5h18l-1 5H4z"/><path d="M8 5l-.5 5M12 5v5M16 5l.5 5"/><path d="M10 19.5V15h4v4.5"/></svg></span><span class="tx"><b>Магазин-партнёр</b><small>Работаете с нами по договору</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="facts"><div><b id="factCities">31</b><span>городов курьером</span></div><div><b>1–2 дня</b><span>доставка</span></div><div><b>До двери</b><span>или почтой</span></div></div>
+    </div>
+    <div id="ccPartner" class="box hide">
+      <div id="paAuth">
+        <div class="pa-h"><h2>Кабинет магазина</h2><button class="btn sm" type="button" data-ccback style="margin-left:auto">Назад</button></div>
+        <div class="hint" id="ccPartnerNote" style="margin-top:6px">Войдите по номеру телефона и паролю. Нет кабинета — зарегистрируйте магазин за минуту.</div>
+        <div class="seg" id="paMode" style="margin-top:12px"><button type="button" data-v="login" class="on">Вход</button><button type="button" data-v="reg">Регистрация</button></div>
+        <div id="paRegF" class="hide">
+          <div class="fl"><label for="paName">Название магазина</label><input id="paName" placeholder="Как вас называть в накладных" autocomplete="organization"></div>
+          <div class="fl"><label>Город</label><div class="seg" id="paCity"><button type="button" data-v="Астана" class="on">Астана</button><button type="button" data-v="Алматы">Алматы</button><button type="button" data-v="Шымкент">Шымкент</button></div></div>
+          <div class="fl"><label for="paAddr">Адрес, откуда забирать посылки</label><input id="paAddr" placeholder="Улица, дом, офис" autocomplete="street-address"></div>
+        </div>
+        <div class="fl"><label for="paPh">Номер телефона</label><div class="phf"><span class="phf-p"><svg class="kz" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="3" fill="#00AFCA"/><circle cx="15.5" cy="9" r="3.6" fill="#FEC50C"/><path d="M10.5 13.2c1.6 1 3.3 1.5 5 1.5s3.4-.5 5-1.5" stroke="#FEC50C" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M3.2 2.5v15" stroke="#FEC50C" stroke-width="1.4" stroke-dasharray="1.4 1.1"/></svg>+7</span><input id="paPh" placeholder="(___) ___-__-__" inputmode="tel" autocomplete="tel-national"></div></div>
+        <div class="fl"><label for="paPw" id="paPwL">Пароль</label><input id="paPw" class="pw" type="password" placeholder="Пароль" autocomplete="current-password"></div>
+        <div id="paMsg" class="msg hide"></div>
+        <button class="btn yel" type="button" id="paGo">Войти</button>
+        <div class="hint" id="paHint">Забыли пароль? Позвоните: <a href="tel:+77072109898" style="color:#1d3aa9;font-weight:700">+7 707 210 98 98</a></div>
+        <div class="acts" style="flex-direction:column;margin-top:14px">
+          <a class="btn wa" id="ccPartnerWa" target="_blank" rel="noopener">Заявку можно и в WhatsApp</a>
+          <a class="btn" id="ccPartnerCall" href="tel:+77072109898">Позвонить +7 707 210 98 98</a>
+        </div>
+      </div>
+      <div id="paCab" class="hide"></div>
+    </div>
+    <div id="ccForm" class="box hide">
+      <div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:20px">Вызов курьера</h2><button class="btn sm" type="button" data-ccback style="margin-left:auto">Назад</button></div>
+      <div class="fl"><label>Город, где забрать</label><div class="seg" id="ccCity"><button type="button" data-v="Астана" class="on">Астана</button><button type="button" data-v="Алматы">Алматы</button><button type="button" data-v="Шымкент">Шымкент</button></div></div>
+      <div class="fl"><label for="ccFrom">Откуда забрать</label><input id="ccFrom" placeholder="Улица, дом, квартира" autocomplete="street-address"></div>
+      <div class="fl"><label for="ccName">Как к вам обращаться <span style="font-weight:500">(необязательно)</span></label><input id="ccName" placeholder="Имя" autocomplete="given-name"></div>
+      <div class="fl"><label for="ccPh">Ваш телефон</label><div class="phf"><span class="phf-p"><svg class="kz" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="3" fill="#00AFCA"/><circle cx="15.5" cy="9" r="3.6" fill="#FEC50C"/><path d="M10.5 13.2c1.6 1 3.3 1.5 5 1.5s3.4-.5 5-1.5" stroke="#FEC50C" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M3.2 2.5v15" stroke="#FEC50C" stroke-width="1.4" stroke-dasharray="1.4 1.1"/></svg>+7</span><input id="ccPh" placeholder="(___) ___-__-__" inputmode="tel" autocomplete="tel-national"></div></div>
+      <div class="fl"><label>Доставка</label><div class="seg" id="ccKind"><button type="button" data-v="courier" class="on">Курьером<small>до двери</small></button><button type="button" data-v="post">Почтой<small>Казпочта</small></button></div></div>
+      <div class="fl"><label>Размер посылки</label><div class="sizes" id="ccSize"></div></div>
+      <div class="sec2">Получатель</div>
+      <div class="fl"><label for="ccRname">Имя получателя</label><input id="ccRname" placeholder="Имя и фамилия" autocomplete="off"></div>
+      <div class="fl"><label for="ccRph">Телефон получателя</label><div class="phf"><span class="phf-p"><svg class="kz" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="3" fill="#00AFCA"/><circle cx="15.5" cy="9" r="3.6" fill="#FEC50C"/><path d="M10.5 13.2c1.6 1 3.3 1.5 5 1.5s3.4-.5 5-1.5" stroke="#FEC50C" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M3.2 2.5v15" stroke="#FEC50C" stroke-width="1.4" stroke-dasharray="1.4 1.1"/></svg>+7</span><input id="ccRph" placeholder="(___) ___-__-__" inputmode="tel" autocomplete="off"></div></div>
+      <div class="fl" id="ccDcityF"><label for="ccDcity">Город получателя</label><select class="inp" id="ccDcity"><option value="">— выберите город —</option></select></div>
+      <div class="fl"><label for="ccAddr" id="ccAddrL">Адрес получателя</label><input id="ccAddr" placeholder="Улица, дом, квартира" autocomplete="off"></div>
+      <div class="fl hide" id="ccIdxF"><label for="ccIdx">Почтовый индекс получателя</label><input id="ccIdx" placeholder="6 цифр" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+      <div class="fl"><label>Фото посылки <span style="font-weight:500">(необязательно, до 3)</span></label><div class="ph-row" id="ccPhotos"></div><input type="file" id="ccPhFile" accept="image/*" multiple style="display:none"></div>
+      <div class="fl"><label>Когда забрать</label><div class="seg" id="ccDay"><button type="button" data-v="today">Сегодня<small>заявки до 12:00</small></button><button type="button" data-v="tomorrow">Завтра</button></div><div class="when" id="ccWhen"></div></div>
+      <div class="sum"><span>Стоимость доставки</span><b id="ccPrice">—</b></div>
+      <div id="ccMsg" class="msg hide"></div>
+      <button class="btn yel" type="button" id="ccGo">Вызвать курьера</button>
+      <div class="hint" id="ccGoHint">Заявка и заказ оформятся сразу — номер заказа покажем на следующем экране.</div>
+    </div>
+    <div id="ccCode" class="box hide" style="text-align:center">
+      <div class="hint" style="margin:0">Подтвердите номер: отправьте нам этот код в WhatsApp с номера <b id="ccCPh"></b></div>
+      <div class="code" id="ccCCode"></div>
+      <a class="btn wa" id="ccCWa" style="width:100%;margin-top:10px">Отправить код в WhatsApp</a>
+      <div class="hint">Нажмите в WhatsApp «Отправить» и вернитесь сюда — заявка оформится сама. Не открылось? <a id="ccCWa2" target="_blank" rel="noopener" style="color:#1d3aa9">Откройте через сайт</a>.</div>
+      <div class="wait" id="ccCWait"><span class="dot"></span>Ждём сообщение…</div>
+      <div id="ccCMsg" class="msg hide"></div>
+      <button class="btn sm" type="button" id="ccCBack" style="margin-top:12px">← Изменить данные</button>
+    </div>
+    <div id="ccDone" class="box hide" style="text-align:center">
+      <div class="done-ic">✅</div>
+      <h2 style="font-size:22px;margin-top:6px">Курьер вызван</h2>
+      <div class="note" id="ccDoneText" style="margin-top:8px"></div>
+      <div class="hint">Нужно что-то изменить? Позвоните нам: <a href="tel:+77072109898" style="color:#1d3aa9;font-weight:700">+7 707 210 98 98</a></div>
+      <button class="btn" type="button" id="ccAgain" style="margin-top:14px">Вызвать ещё одного курьера</button>
+    </div>
+  </div>
+
+  <div class="help"><div class="help-l">Нужна помощь?</div><div class="help-b"><a class="hb hb-wa" id="helpWa" href="https://wa.me/77072109898" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2a9.7 9.7 0 0 0-8.4 14.6L2.2 21.8l5.1-1.3A9.7 9.7 0 1 0 12 2.2zm0 17.7a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 19.9zm4.4-6c-.2-.1-1.4-.7-1.7-.8-.2-.1-.4-.1-.5.1l-.8.9c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.6.3 2.7 2.7 0 0 0-.9 2c0 1.2.9 2.3 1 2.5.1.2 1.7 2.6 4.2 3.7 1.6.7 2.2.7 3 .6.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.6-.5z"/></svg>WhatsApp</a><a class="hb hb-call" href="tel:+77072109898"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h3l1.5 4-2 1.3a11 11 0 0 0 7.7 7.7l1.3-2 4 1.5v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5.5a2 2 0 0 1 2-2z"/></svg>Позвонить</a></div></div>
+  <div class="foot">Jyldam Logistics · доставка по Казахстану · <a href="privacy.html">Конфиденциальность</a></div>
+</div></main>
+<div class="scan hide" id="scanBox"><video id="scanV" playsinline muted></video><div class="scan-fr"><i></i></div><div class="scan-t">Наведите камеру на штрих-код посылки</div><button class="scan-x" id="scanX" type="button" aria-label="Закрыть">✕</button></div>
+<script>
+(function(){
+  const API = 'https://tdexhspesodslwgbxojw.supabase.co/functions/v1/client-track';
+  const CALL = '+77719384630';
+  const LS = 'jyTrackTok';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmtD = d => { if(!d) return ''; const p = String(d).slice(0,10).split('-'); return p.length===3 ? p[2]+'.'+p[1]+'.'+p[0] : d; };
+  const money = n => Math.round(+n||0).toLocaleString('ru-RU') + ' ₸';
+
+  async function api(body){
+    const r = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    let j = {}; try { j = await r.json(); } catch(e) {}
+    j._status = r.status; return j;
+  }
+  function show(el, text, info){ el.textContent = text || ''; el.classList.toggle('hide', !text); el.classList.toggle('info', !!info); }
+
+  // история Казпочты — как на post.kz: новые события сверху, по дням
+  function timeline(o){
+    const ev = o.events;
+    if (!o.track || !Array.isArray(ev)) return '';
+    if (!ev.length) return '<div class="tl"><h3>Движение посылки</h3><div class="note">Казпочта ещё не отметила посылку — история появится после приёма на почте.</div></div>';
+    const one = (e, i) => `<div class="ev ${i === 0 ? 'first' : ''}"><div class="t">${esc(e.text)}<small>${esc(e.time)}</small></div>`
+      + `<div class="pl">${esc(e.place)}${e.city && e.city !== e.place ? ' · ' + esc(e.city) : ''}</div>`
+      + (e.reason ? `<div class="rs">${esc(e.reason)}</div>` : '') + '</div>';
+    const SHOW = 4;
+    const html = (list) => { let d = '', out = ''; list.forEach((e, i) => { if (e.date !== d) { d = e.date; out += `<div class="day">${esc(d)}</div>`; } out += one(e, i); }); return out; };
+    return `<div class="tl"><h3>Движение посылки</h3><div class="tl-b">${html(ev.slice(0, SHOW))}</div>`
+      + (ev.length > SHOW ? `<button class="more" type="button" data-all="${esc(encodeURIComponent(JSON.stringify(ev)))}">Показать всю историю (${ev.length})</button>` : '') + '</div>';
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.tl .more'); if (!b) return;
+    const ev = JSON.parse(decodeURIComponent(b.dataset.all));
+    let d = '', out = '';
+    ev.forEach((x, i) => { if (x.date !== d) { d = x.date; out += `<div class="day">${esc(d)}</div>`; }
+      out += `<div class="ev ${i === 0 ? 'first' : ''}"><div class="t">${esc(x.text)}<small>${esc(x.time)}</small></div><div class="pl">${esc(x.place)}${x.city && x.city !== x.place ? ' · ' + esc(x.city) : ''}</div>${x.reason ? `<div class="rs">${esc(x.reason)}</div>` : ''}</div>`; });
+    b.previousElementSibling.innerHTML = out; b.remove();
+  });
+  function card(o, full){
+    const labels = o.kind === 'mail' ? ['Оформлен','Отправлен','В отделении','Вручён'] : ['Оформлен','В пути','У курьера','Доставлен'];
+    const st = o.cancel ? 4 : (+o.stage || 0);
+    const steps = labels.map((_, i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join('');
+    const kv = [];
+    if (o.kind === 'courier' && o.city) kv.push(['Город', esc(o.city)]);
+    if (o.kind === 'courier' && o.delivery_date) kv.push(['Дата доставки', fmtD(o.delivery_date)]);
+    if (o.track) kv.push(['Трек-номер', esc(o.track)]);
+    if (full && o.goods) kv.push(['Состав', esc(o.goods)]);
+    if (full && o.address) kv.push(['Адрес', esc(o.address)]);
+    if (full && o.client) kv.push(['Получатель', esc(o.client)]);
+    if (full && o.sender) kv.push(['Отправитель', esc(o.sender)]);
+    if (full && o.ext) kv.push(['Номер в магазине', esc(o.ext)]);
+    kv.push(['Оформлен', fmtD(o.created)]);
+    const acts = [];
+    if (o.call) acts.push(`<a class="btn pri sm" href="tel:${CALL}">📞 Позвонить курьеру</a>`);
+    if (o.track) acts.push(`<a class="btn sm" target="_blank" rel="noopener" href="https://post.kz/services/postal/${encodeURIComponent(o.track)}">📮 Казпочта</a>`);
+    return `<div class="card ${o.done ? 'done' : ''} ${o.cancel ? 'cancel' : ''}">
+      <div class="ch"><div><div class="num">Заказ № ${esc(o.number)}</div></div><span class="kind">${o.kind === 'mail' ? 'Почтой' : 'Курьером'}</span></div>
+      <div class="head">${esc(o.head)}</div>
+      ${o.note ? `<div class="note">${esc(o.note)}</div>` : ''}
+      <div class="steps">${steps}</div>
+      <div class="slbl">${labels.map(l => `<span>${l}</span>`).join('')}</div>
+      <div class="kv">${kv.map(([k, v]) => `<b>${k}</b><div>${v}</div>`).join('')}</div>
+      ${full && o.pay ? `<div class="pay">К оплате при получении: ${money(o.pay)}</div>` : ''}
+      ${timeline(o)}
+      ${acts.length ? `<div class="acts">${acts.join('')}</div>` : ''}
+      ${o.call ? `<div class="hint">Звоните с номера, указанного в заказе, — звонок соединит вас с курьером.</div>` : ''}
+    </div>`;
+  }
+
+  // ── телефон: «+7» по умолчанию и маска +7 XXX XXX XX XX ──
+  const PH_IDS = ['ph','ccPh','ccRph','paPh'];
+  function phMask(v){
+    let d = String(v || '').replace(/\D/g, '');
+    if (d.length > 10 && (d[0] === '8' || d[0] === '7')) d = d.slice(1);
+    if (d.length === 10 && d[0] === '8') d = d.slice(1);
+    d = d.slice(0, 10);
+    if (!d) return '';
+    let r = '(' + d.slice(0,3);
+    if (d.length > 3) r += ') ' + d.slice(3,6);
+    if (d.length > 6) r += '-' + d.slice(6,8);
+    if (d.length > 8) r += '-' + d.slice(8,10);
+    return r;
+  }
+  function phInit(){
+    PH_IDS.forEach(id => { const el = $(id); if (!el || el._ph) return; el._ph = 1;
+      el.addEventListener('input', () => { el.value = phMask(el.value); });
+      el.addEventListener('focus', () => { setTimeout(() => { try { el.setSelectionRange(el.value.length, el.value.length); } catch(e) {} }, 0); });
+    });
+  }
+
+  // ── вкладки ──
+  let heroTxt = null;
+  function tab(t){
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    $('pTrack').classList.toggle('hide', t !== 'track');
+    $('pMy').classList.toggle('hide', t !== 'my');
+    $('pCourier').classList.toggle('hide', t !== 'courier');
+    if (!heroTxt) heroTxt = [$('heroH').textContent, $('heroP').textContent];
+    $('heroH').textContent = t === 'courier' ? 'Вызвать курьера' : heroTxt[0];
+    $('heroP').textContent = t === 'courier' ? 'Заберём посылку у вас и доставим по Казахстану.' : heroTxt[1];
+    if (t === 'my') myOpen();
+    if (t === 'courier') ccOpen();
+  }
+  let curTab = 'track';
+  const navStack = [];
+  const tab0 = tab;
+  tab = function(t, noPush){ if (!noPush && t !== curTab) navStack.push({tab: curTab}); curTab = t; tab0(t); };
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => tab(b.dataset.t));
+
+  // ── «Назад» сверху и свайп от левого края: сначала шаг внутри «Вызвать курьера», потом прошлая вкладка, потом — на экран входа ──
+  function goBack(){
+    // «Назад» ведёт на экран входа приложения (просьба владельца 11.12.2026)
+    if (true) { location.href = './'; return; }
+    if (curTab === 'courier') {
+      const vis = id => !$(id).classList.contains('hide');
+      if (vis('ccForm') || vis('ccPartner') || vis('ccDone')) { try { if (vis('ccForm')) ccRead(); } catch(e) {} cc.who = ''; ccSave(); ccView('ccWho'); return; }
+    }
+    const prev = navStack.pop();
+    if (prev) { tab(prev.tab, true); return; }
+    location.href = './';
+  }
+  $('topBack').onclick = goBack;
+  (function(){
+    let sx = 0, sy = 0, on = false, dx = 0; const h = $('swipeHint');
+    document.addEventListener('touchstart', e => { const t = e.touches[0]; if (e.touches.length !== 1 || t.clientX > 32 || document.body.classList.contains('shop-on')) { on = false; return; } on = true; sx = t.clientX; sy = t.clientY; dx = 0; }, {passive:true});
+    document.addEventListener('touchmove', e => { if (!on) return; const t = e.touches[0]; dx = t.clientX - sx; const dy = Math.abs(t.clientY - sy);
+      if (dy > 60 && dy > dx) { on = false; h.style.opacity = 0; h.style.transform = 'translateX(-60px)'; return; }
+      const k = Math.max(0, Math.min(1, dx / 90)); h.style.opacity = k; h.style.transform = 'translateX(' + (-60 + k * 76) + 'px)'; }, {passive:true});
+    document.addEventListener('touchend', () => { if (!on) return; on = false; h.style.transition = 'transform .2s, opacity .2s'; h.style.opacity = 0; h.style.transform = 'translateX(-60px)';
+      setTimeout(() => { h.style.transition = ''; }, 220); if (dx > 80) goBack(); }, {passive:true});
+  })();
+
+
+  // ── по номеру ──
+  function looksPhone(q){
+    const d = q.replace(/\D/g, '');
+    return /^\s*\+/.test(q) || (d.length === 11 && /^[78]/.test(d)) || (d.length === 10 && d[0] === '7') || /[\s()-]/.test(q.trim()) && d.length >= 10;
+  }
+  async function track(){
+    const q = $('q').value.trim();
+    show($('tMsg'), '');
+    if (q.length < 5) { show($('tMsg'), 'Введите номер заказа или трек-номер полностью.'); return; }
+    $('go').disabled = true; $('tList').innerHTML = '';
+    try {
+      const j = await api({action:'track', q});
+      if (j.error) { show($('tMsg'), j.error); return; }
+      const items = j.items || [];
+      if (!items.length && looksPhone(q)) {
+        // ввели телефон — по телефону посылки ищутся во «Мои посылки» (там подтверждение номера)
+        $('ph').value = phMask(q); tab('my');
+        if (!localStorage.getItem(LS)) show($('mMsg'), 'По номеру телефона посылки смотрятся здесь. Нажмите «Получить код в WhatsApp» — подтвердим, что номер ваш, и покажем все ваши посылки.', true);
+        return;
+      }
+      if (!items.length) { show($('tMsg'), 'Посылка с таким номером не найдена. Проверьте номер — или найдите все свои посылки по телефону во вкладке «Мои посылки».', true); return; }
+      $('tList').innerHTML = items.map(o => card(o, false)).join('');
+      try { history.replaceState(null, '', '?q=' + encodeURIComponent(q)); } catch(e) {}
+    } catch(e) { show($('tMsg'), 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.'); }
+    finally { $('go').disabled = false; }
+  }
+  $('toMy').onclick = () => tab('my');
+  // ── сканер штрих-кода посылки (камера): BarcodeDetector, а где его нет — ZXing ──
+  let scanStream = null, scanT = null, scanZx = null;
+  function scanStop(){
+    if (scanT) clearTimeout(scanT); scanT = null;
+    try { if (scanZx) scanZx.reset(); } catch(e) {} scanZx = null;
+    if (scanStream) scanStream.getTracks().forEach(t => t.stop()); scanStream = null;
+    $('scanBox').classList.add('hide');
+  }
+  function scanHit(v){ v = String(v || '').replace(/\s+/g, '').toUpperCase(); if (!v) return; scanStop(); try { navigator.vibrate && navigator.vibrate(60); } catch(e) {} $('q').value = v; track(); }
+  function loadZx(){ return new Promise((ok, no) => { if (window.ZXing) return ok(); const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'; sc.onload = () => ok(); sc.onerror = no; document.head.appendChild(sc); }); }
+  async function scanOpen(){
+    show($('tMsg'), '');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { show($('tMsg'), 'Камера недоступна в этом браузере — введите номер вручную.'); return; }
+    $('scanBox').classList.remove('hide');
+    const v = $('scanV');
+    try {
+      if ('BarcodeDetector' in window) {
+        scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false});
+        v.srcObject = scanStream; await v.play();
+        const det = new BarcodeDetector({formats:['code_128','code_39','ean_13','qr_code','itf','codabar']});
+        const loop = async () => { if (!scanStream) return; try { const r = await det.detect(v); if (r && r[0] && r[0].rawValue) return scanHit(r[0].rawValue); } catch(e) {} scanT = setTimeout(loop, 220); };
+        loop();
+      } else {
+        await loadZx();
+        scanZx = new ZXing.BrowserMultiFormatReader();
+        scanZx.decodeFromConstraints({video:{facingMode:'environment'}}, v, res => { if (res) scanHit(res.getText()); });
+      }
+    } catch(e) { scanStop(); show($('tMsg'), 'Нет доступа к камере. Разрешите камеру для этой страницы или введите номер вручную.'); }
+  }
+  $('scanBtn').onclick = scanOpen;
+  $('scanX').onclick = scanStop;
+  $('go').onclick = track;
+  $('q').onkeydown = e => { if (e.key === 'Enter') track(); };
+
+  // ── мои посылки ──
+  let vid = null, pollT = null, pollUntil = 0;
+  function stopPoll(){ if (pollT) clearTimeout(pollT); pollT = null; }
+  function myView(v){ ['mLogin','mCode','mList','mShop'].forEach(id => $(id).classList.toggle('hide', id !== v)); }
+
+  async function myOpen(){
+    if (localStorage.getItem('jyShopTok')) { myView('mShop'); return paMyInto($('mShop')); }
+    const tok = localStorage.getItem(LS);
+    if (!tok) { if (!vid) myView('mLogin'); return; }
+    myView('mList'); $('mItems').innerHTML = '<div class="empty">Загружаем…</div>';
+    try {
+      const j = await api({action:'my', token:tok});
+      if (j._status === 401) { localStorage.removeItem(LS); myView('mLogin'); return; }
+      if (j.error) { $('mItems').innerHTML = `<div class="empty">${esc(j.error)}</div>`; return; }
+      $('mPh').textContent = j.phone || '';
+      const items = j.items || [];
+      $('mItems').innerHTML = items.length ? items.map(o => card(o, true)).join('')
+        : '<div class="empty">На этот номер посылок за последние 4 месяца нет.</div>';
+    } catch(e) { $('mItems').innerHTML = '<div class="empty">Нет связи с сервером. Попробуйте ещё раз.</div>'; }
+  }
+
+  async function phGo(){
+    show($('mMsg'), '');
+    $('phGo').disabled = true;
+    try {
+      const j = await api({action:'start', phone:'+7' + $('ph').value.replace(/\D/g, '').slice(-10)});
+      if (j.error) { show($('mMsg'), j.error); return; }
+      vid = j.id;
+      { const d = $('ph').value.replace(/\D/g, '').slice(-10); $('cPh').textContent = d.length === 10 ? ('+7 ' + d.slice(0,3) + ' ' + d.slice(3,6) + ' ' + d.slice(6,8) + ' ' + d.slice(8)) : $('ph').value.trim(); }
+      $('cCode').textContent = j.code;
+      const wa = String(j.wa || '').replace(/\D/g, ''), txt = j.text || ('Вход в Jyldam: ' + j.code);
+      // приложение WhatsApp напрямую (надёжнее, чем через сайт wa.me); сайт — запасной путь
+      $('cWa').href = 'whatsapp://send?phone=' + wa + '&text=' + encodeURIComponent(txt);
+      $('cWa2').href = j.link;
+      $('cCode2').textContent = j.code;
+      $('cNum').textContent = wa.length === 11 ? ('+' + wa[0] + ' ' + wa.slice(1,4) + ' ' + wa.slice(4,7) + ' ' + wa.slice(7,9) + ' ' + wa.slice(9)) : ('+' + wa);
+      $('cNum').href = j.link;
+      show($('cMsg'), ''); $('cWait').classList.remove('hide');
+      myView('mCode');
+      pollUntil = Date.now() + 15 * 60e3; stopPoll(); pollT = setTimeout(poll, 4000);
+    } catch(e) { show($('mMsg'), 'Нет связи с сервером. Попробуйте ещё раз.'); }
+    finally { $('phGo').disabled = false; }
+  }
+  async function poll(){
+    pollT = null;
+    if (!vid) return;
+    if (Date.now() > pollUntil) { $('cWait').classList.add('hide'); show($('cMsg'), 'Время вышло. Нажмите «Другой номер» и начните заново.'); return; }
+    try {
+      const j = await api({action:'check', id:vid});
+      if (j.state === 'ok' && j.token) { localStorage.setItem(LS, j.token); vid = null; myOpen(); return; }
+      if (j.state === 'expired' || j.state === 'gone' || j.state === 'used') {
+        $('cWait').classList.add('hide'); show($('cMsg'), 'Код больше не действует. Начните заново.'); vid = null; return;
+      }
+    } catch(e) {}
+    pollT = setTimeout(poll, document.hidden ? 8000 : 3000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && vid && !pollT) poll(); else if (!document.hidden && vid) { stopPoll(); poll(); } });
+  $('phGo').onclick = phGo;
+  $('ph').onkeydown = e => { if (e.key === 'Enter') phGo(); };
+  $('cBack').onclick = () => { stopPoll(); vid = null; myView('mLogin'); };
+  $('mOut').onclick = async () => {
+    const tok = localStorage.getItem(LS); localStorage.removeItem(LS); myView('mLogin');
+    if (tok) { try { await api({action:'logout', token:tok}); } catch(e) {} }
+  };
+
+
+  // ── вызов курьера ──
+  const CCS = 'jyCourier';
+  let cc = {who:'', city:'Астана', kind:'courier', size:'S', day:'', from:'', name:'', ph:'', rname:'', rph:'', dcity:'', addr:'', idx:''}, ccInfo = null, ccPh = [];
+  try { const sv = JSON.parse(sessionStorage.getItem(CCS) || '{}'); delete sv.vid; delete sv.to; Object.assign(cc, sv); } catch(e) {}
+  const ccSave = () => { try { sessionStorage.setItem(CCS, JSON.stringify(cc)); } catch(e) {} };
+  const ruDay = d => { const p = String(d||'').split('-'); const m = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря']; return p.length === 3 ? (+p[2]) + ' ' + m[+p[1]-1] : d; };
+  const CC_DIM = {S:'30 × 40 см', M:'50 × 60 см', L:'65 × 80 см'};
+  function ccView(v){ ['ccWho','ccPartner','ccForm','ccCode','ccDone'].forEach(id => $(id).classList.toggle('hide', id !== v)); }
+  async function ccOpen(){
+    // Каждый раз начинаем с выбора «Частное лицо / Магазин-партнёр» (жалоба владельца 11.12.2026).
+    // Набранные в форме данные сохраняются.
+    if (localStorage.getItem('jyShopTok')) { ccPartnerShow(''); return; }
+    cc.who = ''; ccSave(); ccView('ccWho');
+    try { const j = await api({action:'courier_info', token: localStorage.getItem(LS) || ''}); if (!j.error) { ccInfo = j; if (j.phone && !cc.ph) cc.ph = j.phone; if (cc.who === 'private' && !$('ccForm').classList.contains('hide')) { ccFillInputs(); ccFormPaint(); } ccPartnerLinks(); } } catch(e) {}
+  }
+  function ccPartnerLinks(){
+    const wa = String((ccInfo && ccInfo.wa) || '77072109898').replace(/\D/g, '');
+    $('ccPartnerWa').href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Здравствуйте! Нужен курьер на забор.');
+    $('ccPartnerCall').href = 'tel:+77072109898';
+  }
+  // ── кабинет магазина (db/184): вход по телефону и паролю, регистрация, вызов курьера, заявки и заказы ──
+  const PAT = 'jyShopTok';
+  let paMode = 'login', paCityV = 'Астана', paMeV = null, paDay = '';
+  function ccPartnerShow(name){
+    ccPartnerLinks();
+    ccView('ccPartner');
+    if (localStorage.getItem(PAT)) return paLoad();
+    if (window.saClose) saClose();
+    $('paAuth').classList.remove('hide'); $('paCab').classList.add('hide');
+    if (name) $('ccPartnerNote').textContent = 'Ваш номер записан у магазина «' + name + '». Войдите или зарегистрируйтесь с этим номером — вход подтвердите кодом в WhatsApp.';
+    paModePaint(); phInit();
+  }
+  function paModePaint(){
+    const reg = paMode === 'reg';
+    $('paMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === paMode));
+    $('paCity').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === paCityV));
+    $('paRegF').classList.toggle('hide', !reg);
+    $('paPwL').textContent = reg ? 'Придумайте пароль (не короче 6 знаков)' : 'Пароль';
+    $('paPw').autocomplete = reg ? 'new-password' : 'current-password';
+    $('paGo').textContent = reg ? 'Зарегистрироваться' : 'Войти';
+    $('paHint').innerHTML = reg ? 'Если ваш номер уже записан у магазина, с которым мы работаем, вход откроется после проверки менеджером.'
+      : 'Забыли пароль? Позвоните: <a href="tel:+77072109898" style="color:#1d3aa9;font-weight:700">+7 707 210 98 98</a>';
+    show($('paMsg'), '');
+  }
+  $('paMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; paMode = b.dataset.v; paModePaint(); };
+  $('paCity').onclick = e => { const b = e.target.closest('button'); if (!b) return; paCityV = b.dataset.v; paModePaint(); };
+  $('paGo').onclick = async () => {
+    const reg = paMode === 'reg', d10 = String($('paPh').value).replace(/\D/g, '').slice(-10), pw = $('paPw').value;
+    if (!/^7\d{9}$/.test(d10)) return show($('paMsg'), 'Укажите мобильный номер.');
+    if (pw.length < (reg ? 6 : 1)) return show($('paMsg'), reg ? 'Пароль — не короче 6 знаков.' : 'Введите пароль.');
+    $('paGo').disabled = true; show($('paMsg'), '');
+    try {
+      const j = await api(reg ? {action:'pa_register', phone: d10, password: pw, data: {name: $('paName').value.trim(), city: paCityV, address: $('paAddr').value.trim()}}
+                              : {action:'pa_login', phone: d10, password: pw});
+      if (j.error) return show($('paMsg'), j.error);
+      localStorage.setItem(PAT, j.token); $('paPw').value = '';
+      paMeV = j; paCab();
+    } catch(e) { show($('paMsg'), 'Нет связи с сервером. Попробуйте ещё раз.'); }
+    finally { $('paGo').disabled = false; }
+  };
+  async function paLoad(){
+    $('paAuth').classList.add('hide'); $('paCab').classList.remove('hide');
+    $('paCab').innerHTML = '<div class="note">Загружаем кабинет…</div>';
+    try {
+      const j = await api({action:'pa_me', token: localStorage.getItem(PAT)});
+      if (j._status === 401) { localStorage.removeItem(PAT); return ccPartnerShow(''); }
+      if (j.error) { $('paCab').innerHTML = '<div class="msg">' + esc(j.error) + '</div>'; return; }
+      paMeV = j; paCab();
+    } catch(e) { $('paCab').innerHTML = '<div class="msg">Нет связи с сервером.</div>'; }
+  }
+  // вход по QR-коду магазина (db/190): ?k=КЛЮЧ — без пароля открыт вызов курьера и создание заказов
+  async function qrEnter(key){
+    try { history.replaceState(null, '', location.pathname + '#shop'); } catch(e) {}
+    document.querySelector('.tabs').classList.add('only'); tab('courier', true);
+    try {
+      const j = await api({action:'pa_qr_login', key});
+      if (j.error) { localStorage.removeItem(PAT); if (window.saClose) saClose(); ccPartnerShow(''); return show($('paMsg'), j.error); }
+      const old = localStorage.getItem(PAT);
+      if (old && old !== j.token) {
+        let keep = false;
+        try { const o = await api({action:'pa_me', token: old}); keep = !o.error && o.scope === 'full' && o.partner && j.partner && o.partner.name === j.partner.name; if (keep) paMeV = o; } catch(e) {}
+        if (keep) { api({action:'pa_logout', token: j.token}).catch(() => {}); return paCab(); }
+        api({action:'pa_logout', token: old}).catch(() => {});
+      }
+      localStorage.setItem(PAT, j.token); paMeV = j; paCab();
+    } catch(e) { ccPartnerShow(''); show($('paMsg'), 'Нет связи с сервером. Откройте ссылку ещё раз.'); }
+  }
+  async function paLogout(){ const t = localStorage.getItem(PAT); localStorage.removeItem(PAT); paMeV = null; if (window.saClose) saClose(); ccPartnerShow(''); if (t) { try { await api({action:'pa_logout', token: t}); } catch(e) {} } }
+  // новый вид кабинета (14.12.2026) — saOpen во втором скрипте страницы; прежняя вёрстка оставлена как paCabOld
+  function paCab(){ if (window.saOpen) return saOpen(); return paCabOld(); }
+  function paCabOld(){
+    $('paAuth').classList.add('hide'); $('paCab').classList.remove('hide');
+    const m = paMeV || {};
+    const head = (t) => `<div class="pa-h"><h2>${t}</h2><button class="btn sm" type="button" id="paOut" style="margin-left:auto">Выйти</button></div>`;
+    if (m.status !== 'active') {
+      $('paCab').innerHTML = head('Кабинет магазина')
+        + `<div class="pa-ok" style="background:#fff6df;color:#7a5600">Номер ${esc(fmtPh(m.phone))} записан у магазина, с которым мы работаем. Вход откроется после проверки менеджером — обычно в течение рабочего дня.</div>`
+        + `<div class="hint">Срочно нужен курьер? Позвоните: <a href="tel:+77072109898" style="color:#1d3aa9;font-weight:700">+7 707 210 98 98</a></div>`
+        + `<button class="btn" type="button" id="paRe" style="margin-top:12px;width:100%">Проверить ещё раз</button>`;
+      $('paOut').onclick = paLogout; $('paRe').onclick = paLoad; return;
+    }
+    const p = m.partner || {};
+    const todayOk = !!m.today_ok; if (!paDay || (paDay === 'today' && !todayOk)) paDay = todayOk ? 'today' : 'tomorrow';
+    $('paCab').innerHTML = head(esc(p.name || 'Кабинет магазина'))
+      + `<div class="hint" style="margin-top:4px">${esc([p.city, p.address].filter(Boolean).join(', '))} · ${esc(fmtPh(m.phone))}</div>`
+      + (p.standard ? `<div class="pa-ok" style="background:#eef2fc;color:#1d3aa9">До проверки менеджером — стандартные цены: курьерская ${money(p.tariff_courier)}, почтовая ${money(p.tariff_post)}. После проверки встанут цены из договора.</div>` : '')
+      + `<div class="pa-tabs" id="paTabs"><button type="button" data-v="work">Курьер и заказы</button><button type="button" data-v="my">Мои посылки</button></div>`
+      + `<div id="paWork">`
+      +   `<div class="pa-sec">1. Вызвать курьера</div>`
+      +   `<div class="fl"><label>Когда забрать</label><div class="seg" id="paDayS"><button type="button" data-v="today" ${todayOk ? '' : 'disabled'}>Сегодня<small>заявки до 12:00</small></button><button type="button" data-v="tomorrow">Завтра<small>${esc(ruDay(m.tomorrow))}</small></button></div></div>`
+      +   `<div class="fl"><label for="paCAddr">Откуда забрать</label><input id="paCAddr" value="${esc(p.address || '')}"></div>`
+      +   `<details style="margin-top:10px"><summary style="cursor:pointer;color:#1d3aa9;font-weight:600;font-size:14px">Сколько посылок и комментарий (необязательно)</summary>`
+      +     `<div class="fl"><label for="paCnt">Сколько посылок</label><input id="paCnt" inputmode="numeric" placeholder="Например, 5"></div>`
+      +     `<div class="fl"><label for="paCm">Комментарий для курьера</label><input id="paCm" placeholder="Этаж, ориентир, время"></div></details>`
+      +   `<div id="paCMsg" class="msg hide"></div><button class="btn yel" type="button" id="paCGo">Вызвать курьера</button>`
+      +   `<div class="hint">Курьер приедет с 11:00 до 16:00. Заказы ниже можно добавлять и после вызова — они встанут в эту же заявку.</div>`
+      +   `<div class="pa-sec">2. Создать заказы</div>`
+      +   `<div class="hint" style="margin-top:4px">Вставьте данные получателей — можно сразу несколько, как скопировали из таблицы или WhatsApp. Ассистент создаст заказы и пришлёт ID — его пишут на пакете, бланк не нужен.</div>`
+      +   `<div class="chat" id="paChatLog"></div>`
+      +   `<div class="chat-in"><textarea id="paChatIn" rows="2" placeholder="ФИО, телефон, курьер или почта, город, адрес"></textarea><button class="btn pri" type="button" id="paChatGo" aria-label="Отправить">➤</button></div>`
+      +   `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span class="hint" style="margin:0">Чего не хватит — ассистент спросит.</span><button class="btn sm" type="button" id="paChatClr">Очистить чат</button></div>`
+      + `</div>`
+      + `<div id="paMy" class="hide"></div>`;
+    $('paOut').onclick = paLogout;
+    const segP = () => $('paDayS').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === paDay));
+    segP(); $('paDayS').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; paDay = b.dataset.v; segP(); };
+    $('paCGo').onclick = paCreate;
+    const tabP = () => { $('paTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === paSub)); $('paWork').classList.toggle('hide', paSub !== 'work'); $('paMy').classList.toggle('hide', paSub !== 'my'); if (paSub === 'my') paMyInto($('paMy')); };
+    $('paTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; paSub = b.dataset.v; tabP(); };
+    tabP();
+    paChatLoad(); paChatPaint();
+    $('paChatGo').onclick = paChatSend;
+    $('paChatIn').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); paChatSend(); } });
+    $('paChatIn').addEventListener('input', () => { const t = $('paChatIn'); t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight) + 'px'; });
+    $('paChatClr').onclick = () => { if (paChatBusy) return; paChat = []; paChatSave(); paChatPaint(); };
+  }
+  // ── чат заказов: история живёт в браузере (sessionStorage), на сервер уходит целиком ──
+  const PCH = 'jyShopChat';
+  let paSub = 'work', paChat = [], paChatBusy = false;
+  function paChatLoad(){ try { paChat = JSON.parse(sessionStorage.getItem(PCH) || '[]'); if (!Array.isArray(paChat)) paChat = []; } catch(e) { paChat = []; } }
+  function paChatSave(){ try { sessionStorage.setItem(PCH, JSON.stringify(paChat.slice(-40))); } catch(e) {} }
+  function paChatPaint(){
+    const box = $('paChatLog'); if (!box) return;
+    const hello = '<div class="cm ai">Здравствуйте! Пришлите данные получателя: <b>ФИО, телефон, курьер или почта, город и адрес</b> (для почты — <b>индекс</b>), при желании размер пакета S, M или L. Можно сразу список.</div>';
+    const ord = o => `<div class="co"><b>№ ${esc(o.code)}</b> · ${esc(o.client || '')}<br>${o.delivery === 'post' ? 'почта, индекс ' + esc(o.to || '') : 'курьер, ' + esc(o.to || '')}${o.sum != null ? ' · ' + money(o.sum) : ''}${o.track ? '<br>трек ' + esc(o.track) : ''}</div>`;
+    box.innerHTML = hello + paChat.map(m => `<div class="cm ${m.role === 'user' ? 'me' : 'ai'}${m.err ? ' err' : ''}">${esc(m.text).replace(/\n/g, '<br>')}${(m.orders || []).map(ord).join('')}</div>`).join('')
+      + (paChatBusy ? '<div class="cm ai typing">Ассистент разбирает данные…</div>' : '');
+    box.scrollTop = box.scrollHeight;
+  }
+  async function paChatSend(){
+    const inp = $('paChatIn'), t = inp.value.trim();
+    if (!t || paChatBusy) return;
+    paChat.push({role:'user', text: t}); inp.value = ''; inp.style.height = 'auto';
+    paChatBusy = true; $('paChatGo').disabled = true; paChatSave(); paChatPaint();
+    try {
+      const j = await api({action:'pa_chat', token: localStorage.getItem(PAT), history: paChat.filter(m => !m.err).map(m => ({role: m.role, text: m.text}))});
+      if (j._status === 401) { localStorage.removeItem(PAT); paChatBusy = false; return ccPartnerShow(''); }
+      if (j.error) paChat.push({role:'assistant', text: j.error, err: true});
+      else paChat.push({role:'assistant', text: j.reply || '', orders: j.orders || []});
+    } catch(e) { paChat.push({role:'assistant', text: 'Нет связи с сервером. Отправьте ещё раз.', err: true}); }
+    finally { paChatBusy = false; const g = $('paChatGo'); if (g) g.disabled = false; paChatSave(); paChatPaint(); }
+  }
+  // ── мои посылки магазина: заявки по дням, нажатие раскрывает заказы заявки ──
+  async function paMyInto(el){
+    el.innerHTML = '<div class="note">Загружаем…</div>';
+    try {
+      const pk = await api({action:'pa_pickups', token: localStorage.getItem(PAT)});
+      if (pk._status === 401) { localStorage.removeItem(PAT); el.innerHTML = '<div class="note">Войдите в кабинет заново.</div>'; return; }
+      if (pk.error) { el.innerHTML = '<div class="note">' + (pk.error === 'pending' ? 'Вход ещё не подтверждён — подтвердите номер кодом в WhatsApp.' : esc(pk.error)) + '</div>'; return; }
+      const items = pk.items || [];
+      if (!items.length) { el.innerHTML = '<div class="note">Заявок за 30 дней нет. Вызовите курьера во вкладке «Курьер и заказы».</div>'; return; }
+      const today = paMeV && paMeV.today, tomorrow = paMeV && paMeV.tomorrow;
+      const dayName = d => d === today ? 'Сегодня, ' + ruDay(d) : d === tomorrow ? 'Завтра, ' + ruDay(d) : fmtD(d);
+      let html = '', last = '';
+      for (const k of items) {
+        if (k.date !== last) { html += `<div class="pk-day">${esc(dayName(k.date))}</div>`; last = k.date; }
+        html += `<div class="pa-it pk" data-pk="${esc(k.id)}"><div class="r1">Заказов: ${k.made || 0}<span class="s">${esc(k.status || 'Новая')}</span><span class="arr">›</span></div>`
+          + `<div class="r2">${esc(k.address || '')}${k.courier ? ' · курьер ' + esc(k.courier) : ''}</div><div class="pk-ords hide"></div></div>`;
+      }
+      el.innerHTML = html;
+      el.onclick = e => { const it = e.target.closest('[data-pk]'); if (it) paPkToggle(it); };
+    } catch(e) { el.innerHTML = '<div class="note">Нет связи с сервером.</div>'; }
+  }
+  async function paPkToggle(it){
+    const box = it.querySelector('.pk-ords'), open = !it.classList.contains('open');
+    it.classList.toggle('open', open); box.classList.toggle('hide', !open);
+    if (!open || box.dataset.ok) return;
+    box.innerHTML = '<div class="note">Загружаем заказы…</div>';
+    try {
+      const j = await api({action:'pa_pickup_orders', token: localStorage.getItem(PAT), pickup: it.dataset.pk});
+      if (j.error) { box.innerHTML = '<div class="note">' + esc(j.error) + '</div>'; return; }
+      const xs = j.items || [];
+      box.dataset.ok = '1';
+      box.innerHTML = xs.length ? xs.map(o => `<div class="pk-o"><div class="t">№ ${esc(o.code)}<span class="s">${esc(o.courier_status || SEND_RU[o.send] || (o.at_warehouse ? 'На складе' : o.status) || '—')}</span></div>`
+        + `<div class="d">${esc(o.client || 'получатель не указан')} · ${o.kind === 'post' ? 'почта' + (o.index ? ', ' + esc(o.index) : '') : 'курьер' + (o.city ? ', ' + esc(o.city) : '')}${o.sum != null ? ' · ' + money(o.sum) : ''}`
+        + `${o.track ? ' · <a href="?q=' + encodeURIComponent(o.track) + '" style="color:#1d3aa9">' + esc(o.track) + '</a>' : ''}</div></div>`).join('')
+        : '<div class="note">В заявке пока нет заказов — добавьте их через «Создать заказы».</div>';
+    } catch(e) { box.innerHTML = '<div class="note">Нет связи с сервером.</div>'; }
+  }
+  async function paCreate(){
+    show($('paCMsg'), ''); $('paCGo').disabled = true;
+    try {
+      const j = await api({action:'pa_create', token: localStorage.getItem(PAT), data: {day: paDay, orders: $('paCnt').value, address: $('paCAddr').value.trim(), comment: $('paCm').value.trim()}});
+      if (j._status === 401) { localStorage.removeItem(PAT); return ccPartnerShow(''); }
+      if (j.error) return show($('paCMsg'), j.error);
+      $('paCMsg').className = 'pa-ok'; $('paCMsg').textContent = '✅ Курьер вызван на ' + ruDay(j.day) + ', ' + (j.window || 'с 11:00 до 16:00') + '.';
+      $('paCnt').value = ''; $('paCm').value = '';
+    } catch(e) { show($('paCMsg'), 'Нет связи с сервером. Попробуйте ещё раз.'); }
+    finally { $('paCGo').disabled = false; }
+  }
+  const SEND_RU = {'0':'Отправлен','5':'Оплачен','6':'На отправку','8':'Отказ'};
+  async function paLists(){
+    const t = localStorage.getItem(PAT);
+    try {
+      const [pk, od] = await Promise.all([api({action:'pa_pickups', token: t}), api({action:'pa_orders', token: t})]);
+      $('paPk').innerHTML = (pk.items || []).length ? pk.items.slice(0, 20).map(k => `<div class="pa-it"><div class="r1">${esc(fmtD(k.date))}<span class="s">${esc(k.status || 'Новая')}</span></div>`
+        + `<div class="r2">${esc(k.address || '')}${k.orders ? ' · посылок: ' + k.orders : ''}${k.made ? ' · заказов: ' + k.made : ''}${k.courier ? ' · курьер ' + esc(k.courier) : ''}</div></div>`).join('')
+        : '<div class="note">Заявок пока нет.</div>';
+      $('paOr').innerHTML = (od.items || []).length ? od.items.slice(0, 100).map(o => `<div class="pa-it"><div class="r1">№ ${esc(o.code)}<span class="s">${esc(o.courier_status || SEND_RU[o.send] || o.status || '—')}</span></div>`
+        + `<div class="r2">${esc(o.client || 'получатель не указан')} · ${o.kind === 'post' ? 'почта' : 'курьер' + (o.city ? ', ' + esc(o.city) : '')}${o.track ? ' · ' + esc(o.track) : ''} · ${esc(fmtD(o.created_at))}${o.sum != null ? ' · ' + money(o.sum) : ''}</div></div>`).join('')
+        : '<div class="note">Заказов за 30 дней нет.</div>';
+    } catch(e) { $('paPk').innerHTML = $('paOr').innerHTML = '<div class="note">Не удалось загрузить.</div>'; }
+  }
+  const fmtPh = d => { d = String(d || ''); return d.length === 10 ? '+7 ' + d.slice(0,3) + ' ' + d.slice(3,6) + ' ' + d.slice(6,8) + ' ' + d.slice(8) : d; };
+  const CC_IN = {ccFrom:'from', ccName:'name', ccPh:'ph', ccRname:'rname', ccRph:'rph', ccAddr:'addr', ccIdx:'idx'};
+  function ccFillInputs(){ Object.keys(CC_IN).forEach(id => { const el = $(id); if (el && (!el.value || el.value === '+7 ') && cc[CC_IN[id]]) el.value = PH_IDS.includes(id) ? phMask(cc[CC_IN[id]]) : cc[CC_IN[id]]; }); phInit(); }
+  function ccFormShow(){ ccView('ccForm'); ccFillInputs(); ccFormPaint(); }
+  function ccFormPaint(){
+    const segOn = (id, v) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    const todayOk = !ccInfo || ccInfo.today_ok;
+    $('ccDay').querySelector('[data-v="today"]').disabled = !todayOk;
+    if (!cc.day || (cc.day === 'today' && !todayOk)) cc.day = todayOk ? 'today' : 'tomorrow';
+    segOn('ccCity', cc.city); segOn('ccKind', cc.kind); segOn('ccDay', cc.day);
+    const pr = (ccInfo && ccInfo.prices && ccInfo.prices[cc.city] && ccInfo.prices[cc.city][cc.kind]) || {};
+    const dim = (ccInfo && ccInfo.sizes) || CC_DIM;
+    const lbl = {S:'маленькая', M:'средняя', L:'большая'};
+    $('ccSize').innerHTML = ['S','M','L'].map(z => `<button type="button" class="sz ${cc.size === z ? 'on' : ''}" data-v="${z}"><b>${z}</b><span>${lbl[z]}</span><em>${esc(dim[z] || '')}</em><i>${pr[z] != null ? money(pr[z]) : '…'}</i></button>`).join('');
+    $('ccPrice').textContent = pr[cc.size] != null ? money(pr[cc.size]) : '…';
+    const post = cc.kind === 'post';
+    $('ccDcityF').classList.toggle('hide', post); $('ccIdxF').classList.toggle('hide', !post);
+    $('ccAddrL').textContent = post ? 'Город и адрес получателя' : 'Адрес получателя';
+    $('ccAddr').placeholder = post ? 'Город, улица, дом, квартира' : 'Улица, дом, квартира';
+    const sel = $('ccDcity'), cities = (ccInfo && ccInfo.cities) || [];
+    if (cities.length && sel.options.length <= 1) sel.innerHTML = '<option value="">— выберите город —</option>' + cities.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+    sel.value = cc.dcity || '';
+    const day = ccInfo ? (cc.day === 'today' ? ccInfo.today : ccInfo.tomorrow) : '';
+    $('ccWhen').textContent = day ? ('Курьер приедет ' + (cc.day === 'today' ? 'сегодня, ' : 'завтра, ') + ruDay(day) + ', ' + (ccInfo.window || 'с 11:00 до 16:00')) : '';
+    ccPhotosPaint();
+  }
+  function ccPhotosPaint(){
+    $('ccPhotos').innerHTML = ccPh.map((p, i) => `<div class="ph-it"><img src="${p}" alt=""><button type="button" data-phdel="${i}" aria-label="Убрать фото">✕</button></div>`).join('')
+      + (ccPh.length < 3 ? '<label class="ph-add" for="ccPhFile"><b>＋</b>Фото</label>' : '');
+  }
+  // фото сжимаем в браузере: длинная сторона до 1400 px, JPEG — на сервер уходит 150–300 КБ
+  function ccShrink(file){
+    return new Promise(res => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.8)); };
+      img.onerror = () => { URL.revokeObjectURL(url); res(null); };
+      img.src = url;
+    });
+  }
+  $('ccPhFile').onchange = async e => {
+    const files = Array.from(e.target.files || []).slice(0, 3 - ccPh.length);
+    for (const f of files) { const d = await ccShrink(f); if (d) ccPh.push(d); }
+    e.target.value = ''; ccPhotosPaint();
+  };
+  $('ccDcity').onchange = () => { cc.dcity = $('ccDcity').value; ccSave(); };
+  function ccRead(){ Object.keys(CC_IN).forEach(id => { const el = $(id); if (el) cc[CC_IN[id]] = el.value.trim(); }); cc.dcity = $('ccDcity').value; ccSave(); }
+  document.addEventListener('click', e => {
+    const w = e.target.closest && e.target.closest('[data-who]');
+    if (w) { cc.who = w.dataset.who; ccSave(); if (cc.who === 'partner') ccPartnerShow(''); else ccFormShow(); return; }
+    if (e.target.closest && e.target.closest('[data-ccback]')) { ccRead(); cc.who = ''; ccSave(); ccView('ccWho'); return; }
+    const del = e.target.closest && e.target.closest('[data-phdel]');
+    if (del) { ccPh.splice(+del.dataset.phdel, 1); ccPhotosPaint(); return; }
+    const b = e.target.closest && e.target.closest('#ccCity button, #ccKind button, #ccDay button, #ccSize .sz');
+    if (b && !b.disabled) { ccRead(); const k = b.closest('#ccCity') ? 'city' : b.closest('#ccKind') ? 'kind' : b.closest('#ccDay') ? 'day' : 'size'; cc[k] = b.dataset.v; ccSave(); ccFormPaint(); }
+  });
+  async function ccGo(){
+    ccRead(); show($('ccMsg'), '');
+    const d10 = s => String(s || '').replace(/\D/g, '').slice(-10);
+    if (cc.from.length < 5) return show($('ccMsg'), 'Укажите адрес, откуда забрать посылку.');
+    if (!/^7\d{9}$/.test(d10(cc.ph))) return show($('ccMsg'), 'Укажите ваш мобильный номер.');
+    if (cc.rname.length < 2) return show($('ccMsg'), 'Укажите имя получателя.');
+    if (!/^7\d{9}$/.test(d10(cc.rph))) return show($('ccMsg'), 'Укажите мобильный номер получателя.');
+    if (cc.kind === 'courier' && !cc.dcity) return show($('ccMsg'), 'Выберите город получателя.');
+    if (cc.addr.length < 4) return show($('ccMsg'), 'Укажите адрес получателя.');
+    if (cc.kind === 'post' && !/^\d{6}$/.test(cc.idx.replace(/\D/g, ''))) return show($('ccMsg'), 'Укажите почтовый индекс получателя — 6 цифр.');
+    $('ccGo').disabled = true; $('ccGo').textContent = ccPh.length ? 'Отправляем фото…' : 'Оформляем…';
+    try {
+      const j = await api({action:'courier_create', token: localStorage.getItem(LS) || '', photos: ccPh,
+        data: {city: cc.city, kind: cc.kind, size: cc.size, from: cc.from, name: cc.name, phone: cc.ph, rname: cc.rname, rphone: cc.rph,
+               dcity: cc.kind === 'courier' ? cc.dcity : '', addr: cc.addr, index: cc.kind === 'post' ? cc.idx : '', day: cc.day}});
+      if (j.partner) { if (j.wa && ccInfo) ccInfo.wa = j.wa; cc.who = 'partner'; ccSave(); return ccPartnerShow(j.partner); }
+      if (j.error) return show($('ccMsg'), j.error);
+      $('ccDoneText').innerHTML = 'Номер заказа: <b style="font-size:20px;color:#0e1836">' + esc(j.code || '') + '</b><br>Курьер приедет ' + esc(ruDay(j.day)) + ' ' + esc(j.window || 'с 11:00 до 16:00')
+        + ' по адресу: ' + esc(cc.from) + '. Стоимость доставки — ' + esc(money(j.price)) + '.'
+        + (ccPh.length && !j.photos ? '<br><span style="color:#b4231a">Фото не загрузились — покажите посылку курьеру.</span>' : '')
+        + '<br>Где посылка — смотрите во вкладке «По номеру» по номеру заказа.';
+      cc = Object.assign({}, cc, {who:'', size:'S', day:'', rname:'', rph:'', addr:'', idx:''}); ccPh = []; ccSave();
+      ['ccRname','ccRph','ccAddr','ccIdx'].forEach(id => $(id).value = id === 'ccRph' ? '+7 ' : '');
+      ccView('ccDone');
+    } catch(e) { show($('ccMsg'), 'Нет связи с сервером. Попробуйте ещё раз.'); }
+    finally { $('ccGo').disabled = false; $('ccGo').textContent = 'Вызвать курьера'; }
+  }
+  $('ccGo').onclick = ccGo;
+  $('ccCBack').onclick = () => ccFormShow();
+  $('ccAgain').onclick = () => { cc.who = 'private'; ccSave(); ccFormShow(); };
+
+  phInit();
+  api({action:'courier_info', token: localStorage.getItem(LS) || ''}).then(j => {
+    if (!j || j.error) return;
+    if (!ccInfo) ccInfo = j;
+    const wa = String(j.wa || '').replace(/\D/g, ''); if (wa) $('helpWa').href = 'https://wa.me/' + wa;
+    if (j.cities && j.cities.length) $('factCities').textContent = j.cities.length;
+  }).catch(() => {});
+  // ── адрес вида track.html?q=НОМЕР, #my или #courier ──
+  const sp = new URLSearchParams(location.search);
+  if (sp.get('k')) qrEnter(sp.get('k'));
+  else if (sp.get('q')) { $('q').value = sp.get('q'); track(); }
+  else if (location.hash === '#shop' || location.hash === '#courier') { document.querySelector('.tabs').classList.add('only'); tab('courier', true); }
+  // #shopreg — «Регистрация магазина» с экрана входа CRM в браузере: сразу кабинет магазина на вкладке «Регистрация»
+  else if (location.hash === '#shopreg') { document.querySelector('.tabs').classList.add('only'); tab('courier', true); if (!localStorage.getItem(PAT)) { paMode = 'reg'; $('heroH').textContent = 'Регистрация магазина'; $('heroP').textContent = 'Кабинет магазина: вызов курьера, заказы и выплаты.'; } ccPartnerShow(''); }
+  else if (location.hash === '#my' || localStorage.getItem(LS)) tab('my', true);
+/* ═══ КАБИНЕТ МАГАЗИНА — новый вид по макету владельца (14.12.2026) ═══
+   Главная: вызов курьера одной кнопкой → форма заказа (ИИ разбирает вставленный текст) → «Заказ сохранён».
+   Посылки, Финансы, Профиль — нижняя панель. Сервер — client-track: pa_me, pa_pickups, pa_create, pa_pickup_update,
+   pa_parse, pa_order_save, pa_orders, pa_finance, pa_chat. */
+(function(){
+  const I = {
+    search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+    bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+    shop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 10v10h16V10"/><path d="M3 4h18l1 5a3 3 0 0 1-5.5 1.5A3 3 0 0 1 12 10a3 3 0 0 1-4.5.5A3 3 0 0 1 2 9z"/><path d="M10 20v-5h4v5"/></svg>',
+    chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    right:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+    truck:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h12v10H2z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17" cy="17.5" r="1.8" fill="currentColor"/></svg>',
+    box:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>',
+    clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5l4 4L8 20H4v-4z"/></svg>',
+    clip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/></svg>',
+    bars:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="5" width="2" height="14"/><rect x="6.5" y="5" width="1" height="14"/><rect x="9" y="5" width="2.5" height="14"/><rect x="13" y="5" width="1" height="14"/><rect x="15.5" y="5" width="2" height="14"/><rect x="19" y="5" width="2" height="14"/></svg>',
+    cash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9v6M18 9v6"/></svg>',
+    copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',
+    print:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>',
+    plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V21h-6v-6h-6v6H3z"/></svg>',
+    wallet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/></svg>',
+    user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>',
+    chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+    wa:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.2-.7a11 11 0 0 1-4.3-3.8c-.3-.5-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>',
+    phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2"/></svg>',
+    out:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>'
+  };
+  const CITY = '<svg class="sa-city" viewBox="0 0 340 170" fill="#fff" fill-opacity=".1"><rect x="20" y="70" width="38" height="100"/><rect x="66" y="40" width="34" height="130"/><rect x="108" y="86" width="44" height="84"/><circle cx="196" cy="62" r="20"/><rect x="192" y="80" width="8" height="90"/><rect x="186" y="30" width="20" height="16" rx="8"/><rect x="232" y="56" width="40" height="114"/><rect x="280" y="92" width="52" height="78"/></svg>';
+  const TOK = () => localStorage.getItem(PAT);
+  const sa = {view:'home', me:null, pks:null, ords:null, pkEdit:false, saved:null, editId:null, draft:null, busy:false, parsing:false,
+              oq:'', ofilt:'', psub:'orders', fin:null, finMonth:'', finBusy:false, err:'', openId:''};
+  const blankDraft = () => ({client:'', phone:'', city:'', index:'', address:'', delivery:'post', size:'S', payer:'sender', pay:'kaspi', paste:''});
+  const toast = (t) => { let el = document.getElementById('saToast'); if (!el) { el = document.createElement('div'); el.id = 'saToast'; el.className = 'sa-toast'; document.body.appendChild(el); }
+    el.textContent = t; el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, 2600); };
+  const lost = (j) => { if (j && (j._status === 401 || j.error === 'auth')) { localStorage.removeItem(PAT); saClose(); ccPartnerShow(''); return true; } return false; };
+  const QR = () => (sa.me || {}).scope === 'qr';
+  async function call(body){ body.token = TOK(); const j = await api(body);
+    if (j && j.error === 'locked') { if (sa.me) sa.me.scope = 'qr'; j.error = 'Нужен пароль магазина — откройте «Посылки» и введите его'; }
+    return j; }
+  const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+  const phTxt = v => { const d = ph10(v); return d.length === 10 ? '+7 ' + d.slice(0,3) + ' ' + d.slice(3,6) + ' ' + d.slice(6,8) + ' ' + d.slice(8) : (v || ''); };
+  const DONE = /забра|собра|отмен|выполн|закры/i;
+  const dayOf = t => { try { return new Date(t).toLocaleDateString('sv-SE', {timeZone:'Asia/Almaty'}); } catch(e) { return String(t || '').slice(0, 10); } };
+  const addrOf = o => { const a = String(o.address || ''), c = String(o.city || ''); return c && a.toLowerCase().indexOf(c.toLowerCase()) < 0 ? (a ? c + ', ' + a : c) : a; };
+
+  window.saOpen = function(){
+    paMeV = paMeV || {};
+    sa.me = paMeV;
+    let app = document.getElementById('shopApp');
+    if (!app) { app = document.createElement('div'); app.id = 'shopApp'; document.body.appendChild(app); }
+    document.body.classList.add('shop-on');
+    if (!sa.draft) sa.draft = blankDraft();
+    saPaint(); saLoadHome();
+  };
+  window.saClose = function(){ document.body.classList.remove('shop-on'); const a = document.getElementById('shopApp'); if (a) a.remove(); Object.assign(sa, {pks:null, ords:null, saved:null, editId:null, fin:null, view:'home'}); };
+
+  // «Скачать приложение» — только вошедшим по QR, не в самом приложении; «✕» прячет на 30 дней (16.12.2026)
+  const APP_URL = 'https://apps.apple.com/app/id6838953084';
+  const inApp = () => /JyldamApp/i.test(navigator.userAgent) || /[?&]app=ios/.test(location.search);
+  function appBar(){
+    const m = sa.me || {};
+    if (!m.via_qr || inApp()) return '';
+    const hid = +localStorage.getItem('jyAppBarHid') || 0; if (Date.now() - hid < 30 * 864e5) return '';
+    const and = /android/i.test(navigator.userAgent);
+    return `<div class="sa-appbar"><img src="assets/icon-192.png" alt=""><span><b>Приложение Jyldam</b><small>${and ? 'для iPhone — в App Store; Android скоро' : 'быстрее и удобнее — в App Store'}</small></span>`
+      + (and ? '' : `<a href="${APP_URL}" target="_blank" rel="noopener">Скачать</a>`) + `<button type="button" data-sa="appbarx" aria-label="Скрыть">✕</button></div>`;
+  }
+  function head(){
+    const p = (sa.me && sa.me.partner) || {};
+    const bad = (sa.ords || []).filter(o => o.send === '8' && Date.now() - new Date(o.created_at) < 7 * 864e5).length;
+    return appBar() + `<div class="sa-hd">${CITY}<div class="sa-hd-in"><div class="sa-top"><img class="sa-logo" src="assets/logo-white.svg" alt="Jyldam Logistics">`
+      + `<button class="sa-ib" type="button" data-sa="find" aria-label="Поиск посылки">${I.search}</button>`
+      + `<button class="sa-ib" type="button" data-sa="bell" aria-label="Отказы за неделю">${I.bell}${bad ? '<i>' + bad + '</i>' : ''}</button></div>`
+      + `<button class="sa-shop" type="button" data-sa="prof"><span class="ic">${I.shop}</span><span class="tx"><b><span>${esc(p.name || 'Магазин')}</span>${I.chev}</b><small>${esc([p.city, p.address].filter(Boolean).join(', ') || phTxt(sa.me.phone))}</small></span></button></div></div>`;
+  }
+  function nav(){
+    const b = (v, ic, t) => `<button type="button" data-nav="${v}" class="${sa.view === v ? 'on' : ''}">${ic}<span>${t}</span></button>`;
+    return `<nav class="sa-nav"><div class="sa-nav-in">${b('home', I.home, 'Главная')}${b('parcels', I.box, 'Посылки')}${b('fin', I.wallet, 'Финансы')}${b('prof', I.user, 'Профиль')}</div></nav>`;
+  }
+  function saPaint(){
+    const app = document.getElementById('shopApp'); if (!app) return;
+    const m = sa.me || {};
+    let body;
+    if (m.status !== 'active') {
+      // (23.12.2026) номер уже записан у магазина — подтверждается кодом из WhatsApp с этого номера, без менеджера
+      const v = sa.ver;
+      body = `<div class="sa-card"><h2 class="sa-ttl">Подтвердите номер</h2><p style="color:#5d6984;margin:8px 0 0;line-height:1.45">Номер ${esc(phTxt(m.phone))} уже записан у магазина, с которым мы работаем. Чтобы открыть кабинет, отправьте нам код в WhatsApp <b>с этого номера</b> — кабинет откроется сразу.</p>`
+        + (v && v.code
+          ? `<div style="margin:14px 0 0;padding:14px;border-radius:14px;background:#eef2fc;text-align:center"><div style="color:#5d6984;font-size:14px">Отправьте сообщение</div><div style="font-size:24px;font-weight:800;color:#1d3a9e;margin-top:4px">Вход в Jyldam: ${esc(v.code)}</div>`
+            + `<a class="sa-save" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:12px" href="whatsapp://send?phone=${esc(v.wa)}&text=${encodeURIComponent(v.text)}">Открыть WhatsApp</a>`
+            + `<a href="${esc(v.link)}" target="_blank" rel="noopener" style="display:block;margin-top:8px;color:#1d3a9e;font-size:14px">Не открывается? Через сайт WhatsApp</a>`
+            + `<div style="color:#5d6984;font-size:14px;margin-top:10px">${v.err ? esc(v.err) : 'Ждём сообщение… страница обновится сама'}</div></div>`
+          : `<button class="sa-save" type="button" data-sa="verify">Подтвердить через WhatsApp</button>`)
+        + (sa.verErr ? `<p style="color:#b42318;margin:10px 0 0">${esc(sa.verErr)}</p>` : '')
+        + `<button class="sa-x" type="button" data-sa="logout">Выйти</button>`
+        + `<p style="color:#5d6984;font-size:14.5px;margin:14px 0 0">Срочно нужен курьер? <a href="tel:+77072109898" style="color:#1d3a9e;font-weight:800">+7 707 210 98 98</a></p></div>`;
+      app.innerHTML = head() + `<div class="sa-body">${body}</div>`;
+    } else {
+      body = (sa.view === 'parcels' || sa.view === 'fin') && QR() ? vLock() : sa.view === 'parcels' ? vParcels() : sa.view === 'fin' ? vFin() : sa.view === 'prof' ? vProf() : sa.view === 'chat' ? vChat() : vHome();
+      app.innerHTML = head() + `<div class="sa-body">${body}</div>` + nav();
+    }
+    bind(app);
+  }
+
+  // ── Главная ──
+  function activePk(){
+    const m = sa.me || {};
+    const xs = (sa.pks || []).filter(k => (k.date === m.today || k.date === m.tomorrow) && !DONE.test(k.status || ''));
+    return xs.find(k => k.date === m.today) || xs[0] || null;
+  }
+  // подтверждение номера кодом WhatsApp (pa_verify_start / pa_verify_check, db/222)
+  async function saVerify(){
+    sa.verErr = '';
+    try {
+      const j = await call({action:'pa_verify_start'});
+      if (lost(j)) return;
+      if (j.state === 'ok' && j.me) { sa.me = j.me; sa.ver = null; saPaint(); saLoadHome(); return; }
+      if (j.error) { sa.verErr = j.error; saPaint(); return; }
+      sa.ver = { id: j.id, code: j.code, wa: String(j.wa || '').replace(/\D/g, ''), text: j.text, link: j.link, until: Date.now() + 15 * 60e3 };
+      saPaint();
+      clearTimeout(sa.verT); sa.verT = setTimeout(saVerPoll, 4000);
+    } catch(e) { sa.verErr = 'Нет связи с сервером. Попробуйте ещё раз.'; saPaint(); }
+  }
+  async function saVerPoll(){
+    const v = sa.ver; if (!v) return;
+    if (Date.now() > v.until) { sa.ver = null; sa.verErr = 'Время вышло — нажмите «Подтвердить» ещё раз.'; saPaint(); return; }
+    try {
+      const j = await call({action:'pa_verify_check', id: v.id});
+      if (lost(j)) return;
+      if (j.state === 'ok' && j.me) { sa.me = j.me; sa.ver = null; sa.verErr = ''; saPaint(); saLoadHome(); return; }
+      if (j.state === 'bad') { sa.ver = null; sa.verErr = j.error || 'Не получилось — попробуйте ещё раз.'; saPaint(); return; }
+      if (j.state === 'expired' || j.state === 'gone' || j.state === 'used') { sa.ver = null; sa.verErr = 'Код больше не действует — нажмите «Подтвердить» ещё раз.'; saPaint(); return; }
+    } catch(e) {}
+    sa.verT = setTimeout(saVerPoll, document.hidden ? 8000 : 3000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && sa.ver) { clearTimeout(sa.verT); saVerPoll(); } });
+  async function saLoadHome(){
+    if ((sa.me || {}).status !== 'active') return;
+    try {
+      const [pk, od] = await Promise.all([call({action:'pa_pickups'}), QR() ? Promise.resolve({items: []}) : call({action:'pa_orders'})]);
+      if (lost(pk) || lost(od)) return;
+      sa.pks = pk.items || []; sa.ords = od.items || [];
+    } catch(e) { sa.pks = sa.pks || []; sa.ords = sa.ords || []; sa.err = 'Нет связи с сервером.'; }
+    saPaint();
+  }
+  function pkCard(k){
+    const m = sa.me, today = k.date === m.today;
+    const st = /в пути|выехал|едет/i.test(k.status || '') ? ['Курьер едет', 'ok'] : ['Ждём', 'warn'];
+    const n = (sa.ords || []).filter(o => o.pickup_id === k.id).length || k.made || 0;
+    let h = `<div class="sa-card" style="padding:0"><div class="sa-pk"><span class="ic">${I.truck}</span><div class="tx"><small>Активная заявка на забор</small>`
+      + `<b>${today ? 'Сегодня' : 'Завтра'}, 11:00–16:00</b><span>${esc(k.address || '')} · ${n} ${plural(n, 'заказ', 'заказа', 'заказов')}</span></div>`
+      + `<div class="rt"><span class="sa-bdg ${st[1]}">${st[0]}</span><button class="sa-lnk" type="button" data-sa="pkedit">${sa.pkEdit ? 'закрыть' : 'изменить'}</button></div></div>`;
+    if (sa.pkEdit) h += `<div class="sa-pked"><label for="saPkAddr">Откуда забрать</label><input id="saPkAddr" value="${esc(k.address || '')}">`
+      + `<label for="saPkCm">Комментарий для курьера</label><input id="saPkCm" value="${esc(k.comment || '')}" placeholder="Этаж, ориентир, время">`
+      + `<div class="row2"><button class="btn" type="button" data-sa="pkedit">Отмена</button><button class="btn pri" type="button" data-sa="pksave">Сохранить</button></div>`
+      + `<p style="color:#5d6984;font-size:13.5px;margin:10px 0 0">Перенести или отменить заявку: <a href="tel:+77072109898" style="color:#1d3a9e;font-weight:700">+7 707 210 98 98</a></p></div>`;
+    return h + '</div>';
+  }
+  function vHome(){
+    if (sa.pks === null) return `<div class="sa-card sa-load">Загружаем…</div>`;
+    const k = activePk();
+    if (!k) {
+      const m = sa.me;
+      return `<div class="sa-card sa-call"><button class="sa-go" type="button" data-sa="call" ${sa.busy ? 'disabled' : ''}><span>${I.truck}${sa.busy ? 'ВЫЗЫВАЕМ…' : 'НАЖМИТЕ'}</span></button>`
+        + `<h2>Вызвать курьера<em>и создать заказы</em></h2><p>Курьер приедет и заберёт посылки${m.today_ok ? '' : ' — завтра, ' + esc(ruDay(m.tomorrow))}</p>`
+        + (sa.err ? `<div class="sa-err">${esc(sa.err)}</div>` : '')
+        + `<div class="sa-note">${I.clock}<div><b>Заявки на забор заказов на сегодня принимаются до 12:00.</b>После 12:00 заявка забирается завтра.</div></div></div>`;
+    }
+    return pkCard(k) + (sa.saved ? vSaved(k) : vForm(k)) + (QR() ? qrHint() : todayList(k));
+  }
+  // вход по QR: «Посылки» и «Финансы» — после пароля магазина, один раз на этом телефоне
+  function qrHint(){
+    return `<div class="sa-card sa-list"><h3>Список заказов<button class="sa-lnk" type="button" data-nav="parcels">Открыть →</button></h3>`
+      + `<div style="color:#5d6984;font-size:14.5px;line-height:1.45">Вы вошли по QR-коду. Заказы и посылки с данными получателей откроются после пароля магазина.</div></div>`;
+  }
+  function vLock(){
+    const t = sa.view === 'fin' ? 'Финансы' : 'Посылки';
+    return `<div class="sa-card"><h2 class="sa-vh">${t}</h2><div style="color:#5d6984;font-size:14.5px;line-height:1.45;margin-top:6px">Вы вошли по QR-коду — вызывать курьера и создавать заказы можно без пароля. `
+      + `Заказы с данными получателей и финансы открываются паролем магазина. Ввести его нужно один раз на этом телефоне.</div>`
+      + `<div class="sa-fr" style="margin-top:14px"><label for="saUnPw">Пароль</label><input id="saUnPw" type="password" autocomplete="current-password" placeholder="Пароль магазина"></div>`
+      + (sa.err ? `<div class="sa-err">${esc(sa.err)}</div>` : '')
+      + `<button class="sa-save" type="button" data-sa="unlock" ${sa.busy ? 'disabled' : ''}>${sa.busy ? 'Проверяем…' : 'Открыть'}</button>`
+      + `<p style="color:#5d6984;font-size:14.5px;margin:14px 0 0">Нет пароля? Его выдаёт менеджер: <a href="tel:+77072109898" style="color:#1d3a9e;font-weight:800">+7 707 210 98 98</a></p></div>`;
+  }
+  async function doUnlock(){
+    const el = document.getElementById('saUnPw'), pw = el ? el.value : '';
+    if (!pw) { sa.err = 'Введите пароль.'; saPaint(); return; }
+    sa.busy = true; sa.err = ''; saPaint();
+    try {
+      const j = await call({action:'pa_qr_unlock', password: pw});
+      if (lost(j)) return;
+      sa.busy = false;
+      if (j.error) { sa.err = j.error; saPaint(); return; }
+      sa.me.scope = 'full'; if (paMeV) paMeV.scope = 'full'; sa.ords = null;
+      toast('Открыто на этом телефоне'); saPaint(); saLoadHome(); if (sa.view === 'fin') finLoad();
+    } catch(e) { sa.busy = false; sa.err = 'Нет связи с сервером. Попробуйте ещё раз.'; saPaint(); }
+  }
+  function plural(n, a, b, c){ n = Math.abs(n) % 100; const d = n % 10; return n > 10 && n < 20 ? c : d === 1 ? a : d > 1 && d < 5 ? b : c; }
+  function price(kind, size){ const p = (sa.me.prices || {})[kind] || {}; return p[size]; }
+
+  function vForm(k){
+    if (sa.bulk && !sa.editId) return vBulk(k);
+    const d = sa.draft, m = sa.me, post = d.delivery === 'post';
+    const zero = (m.zero || {})[d.delivery];
+    const pr = price(d.delivery, d.size);
+    const f = (key, lbl, ph, extra) => `<div class="sa-fr"><span class="sa-ck ${String(d[key] || '').trim() ? 'on' : ''}">${String(d[key] || '').trim() ? I.check : ''}</span><label for="saF_${key}">${lbl}</label>`
+      + `<input id="saF_${key}" data-fk="${key}" value="${esc(d[key])}" placeholder="${ph}" ${extra || ''}><span class="pen">${I.pen}</span></div>`;
+    const cities = m.cities || [];
+    const cityF = post ? f('city', 'Город', 'Город получателя', 'autocomplete="off"')
+      : `<div class="sa-fr"><span class="sa-ck ${d.city ? 'on' : ''}">${d.city ? I.check : ''}</span><label for="saF_city">Город</label><select id="saF_city" data-fk="city" style="flex:1;min-width:0;height:44px;border:0;background:transparent;font:inherit;font-weight:700;font-size:16.5px;color:#0f1a3a;padding:0">`
+        + `<option value="">— выберите —</option>` + (cities.some(c => (c.name || c) === d.city) || !d.city ? '' : `<option selected>${esc(d.city)}</option>`)
+        + cities.map(c => { const nm = c.name || c; return `<option ${nm === d.city ? 'selected' : ''}>${esc(nm)}</option>`; }).join('') + `</select><span class="pen">${I.chev}</span></div>`;
+    const dv = (kind, t, sub, days) => { const p = price(kind, d.size); return `<button type="button" class="sa-dv ${d.delivery === kind ? 'on' : ''}" data-dv="${kind}"><span class="t"><span class="ic">${kind === 'post' ? I.box : I.truck}</span><span><b>${t}</b><small>${sub}</small></span></span>`
+      + `<span class="p"><b>${(m.zero || {})[kind] ? 'по счёту' : p != null ? money(p) : '—'}</b><small>${days}</small></span></button>`; };
+    let pay;
+    if (zero) pay = `<div class="sa-ok"><i>${I.check}</i><div><b>Доставку оплачиваете по счёту</b><small>По вашему договору доставка считается раз в месяц — получатель её не платит.</small></div></div>`;
+    else {
+      pay = `<div class="sa-seg"><button type="button" data-payer="sender" class="${d.payer === 'sender' ? 'on' : ''}">Отправитель</button><button type="button" data-payer="recipient" class="${d.payer === 'recipient' ? 'on' : ''}">Получатель</button></div>`;
+      pay += d.payer === 'sender'
+        ? `<button type="button" class="sa-rd ${d.pay === 'kaspi' ? 'on' : ''}" data-pay="kaspi"><span class="r"></span><span class="ic kaspi">K</span><span><b>Счёт на Kaspi</b><small>пришлём ссылку на оплату</small></span></button>`
+          + `<button type="button" class="sa-rd ${d.pay === 'cash' ? 'on' : ''}" data-pay="cash"><span class="r"></span><span class="ic cash">${I.cash}</span><span><b>Наличными курьеру</b><small>при заборе посылки</small></span></button>`
+        : `<div class="sa-ok"><i>${I.check}</i><div><b>Получатель оплатит доставку</b><small>Курьеру или на почте при получении посылки</small></div></div>`;
+    }
+    const sum = zero ? 'по счёту' : pr != null ? money(pr) : '—';
+    return `<div class="sa-card" id="saForm"><div class="sa-fh"><span class="ic">${I.box}</span><div class="tx"><h2 class="sa-ttl">${sa.editId ? 'Изменить заказ' : 'Новый заказ'}</h2>`
+      + `<small>${sa.editId ? '№ ' + esc(sa.saved0code || '') + ' · ' : ''}в заявке на ${k.date === m.today ? 'сегодня' : 'завтра'}</small></div><span class="sa-bdg grey">черновик</span></div>`
+      + `<div class="sa-sec"><div class="sa-sh"><i>1</i><b>Получатель</b><span class="sa-bdg ok">ИИ заполнит</span></div>`
+      + (sa.editId ? '' : bkModeSeg(false))
+      + `<div class="sa-paste"><textarea id="saPaste" rows="2" placeholder="Вставьте сообщение с данными получателя: имя, телефон, город, адрес">${esc(d.paste)}</textarea>`
+      + `<div class="bar"><span>${sa.parsing ? 'Разбираем…' : 'Поля ниже заполнятся сами'}</span><button class="sa-pbtn" type="button" data-sa="paste" ${sa.parsing ? 'disabled' : ''}>${I.clip}Вставить</button></div></div>`
+      + `<div style="margin-top:8px">${f('client', 'Имя', 'Имя и фамилия')}${f('phone', 'Телефон', '+7 700 000 00 00', 'inputmode="tel"')}${cityF}${post ? f('index', 'Индекс', '6 цифр', 'inputmode="numeric" maxlength="6"') : ''}${f('address', 'Адрес', 'Улица, дом, квартира')}</div>`
+      + (post && sa.kpNote ? `<div class="sa-kpn">${sa.kpNote}</div>` : '') + `</div>`
+      + `<div class="sa-sec"><div class="sa-sh"><i>2</i><b>Доставка</b></div><div class="sa-dvs">${dv('post', 'Почта', 'Казпочта', '5–7 дней')}${dv('courier', 'Курьер', 'до двери', '1–2 дня')}</div>`
+      + `<div class="sa-sz"><span>Размер</span>${['S','M','L'].map(z => `<button type="button" data-sz="${z}" class="${d.size === z ? 'on' : ''}">${z}</button>`).join('')}</div>`
+      + (post ? `<div class="sa-trk"><span class="ic">${I.bars}</span><div class="tx"><small>Трек-номер Казпочты</small><b>Присвоим автоматически</b><em>сразу после сохранения заказа</em></div><span class="sa-bdg blue">авто</span></div>` : '') + `</div>`
+      + `<div class="sa-sec"><div class="sa-sh"><i>3</i><b>Оплата доставки</b></div>${pay}</div>`
+      + `<div class="sa-foot"><span>Доставка · ${zero ? 'по договору' : d.payer === 'sender' ? 'вы платите' : 'платит получатель'}</span><b>${sum}</b></div>`
+      + (sa.err ? `<div class="sa-err">${esc(sa.err)}</div>` : '')
+      + `<button class="sa-save" type="button" data-sa="save" ${sa.busy ? 'disabled' : ''}>${sa.busy ? 'Сохраняем…' : sa.editId ? 'Сохранить изменения' : 'Сохранить заказ'}</button>`
+      + (sa.editId ? `<button class="sa-x" type="button" data-sa="canceledit">Отменить изменение</button>` : '') + `</div>`;
+  }
+  // ── МАССОВАЯ ВСТАВКА (23.12.2026): весь список получателей одним текстом → ИИ раскладывает на заказы →
+  //    проверка списком → «Создать N готовых заказов» (pa_parse_many, pa_order_save с orders[] по 20) ──
+  function bkModeSeg(list){
+    return `<div class="sa-seg" style="margin:0 0 10px"><button type="button" data-bmode="one" class="${list ? '' : 'on'}">Один заказ</button><button type="button" data-bmode="list" class="${list ? 'on' : ''}">Списком</button></div>`;
+  }
+  function bkState(){
+    if (!sa.bk) sa.bk = {text:'', rows:null, open:-1, done:[], busy:false, err:'', def:{delivery:'post', size:'S', payer:'sender', pay:'kaspi'}};
+    return sa.bk;
+  }
+  function bkMissing(r){
+    const miss = [];
+    if (!String(r.client || '').trim()) miss.push('имя');
+    if (ph10(r.phone).length !== 10) miss.push('телефон');
+    if (!String(r.city || '').trim()) miss.push('город');
+    if (r.delivery === 'post' && String(r.index || '').replace(/\D/g, '').length !== 6) miss.push('индекс');
+    if (!String(r.address || '').trim()) miss.push('адрес');
+    return miss;
+  }
+  function vBulk(k){
+    const B = bkState(), m = sa.me, D = B.def;
+    const zero = (m.zero || {})[D.delivery];
+    let h = `<div class="sa-card" id="saForm"><div class="sa-fh"><span class="ic">${I.box}</span><div class="tx"><h2 class="sa-ttl">Заказы списком</h2>`
+      + `<small>в заявке на ${k.date === m.today ? 'сегодня' : 'завтра'}</small></div></div>`
+      + `<div class="sa-sec"><div class="sa-sh"><i>1</i><b>Получатели</b><span class="sa-bdg ok">ИИ разберёт</span></div>` + bkModeSeg(true);
+    if (B.done.length) {
+      h += `<div class="sa-ok" style="margin-bottom:10px"><i>${I.check}</i><div><b>Создано заказов: ${B.done.length}</b><small>Напишите номер на каждом пакете или распечатайте накладные</small></div></div>`
+        + B.done.map(o => `<div class="sa-li"><span class="ic">${I.box}</span><div class="tx"><b>№ ${esc(o.code)}</b><small>${esc([String(o.client || '').split(' ')[0], o.city].filter(Boolean).join(' · '))}${o.track ? ' · трек ' + esc(o.track) : ''}</small></div>`
+          + (o.id ? `<button type="button" class="sa-lnk" data-wb="${esc(o.id)}">Накладная</button>` : '') + `</div>`).join('');
+    }
+    if (!B.rows) {
+      h += `<div class="sa-paste"><textarea id="saBulkT" rows="8" placeholder="Вставьте сразу всех получателей — из WhatsApp, Excel или заметок. Каждого с новой строки или через пустую строку: имя, телефон, город, адрес, индекс">${esc(B.text)}</textarea>`
+        + `<div class="bar"><span>${B.busy ? 'Разбираем список…' : 'До 50 получателей за раз'}</span><button class="sa-pbtn" type="button" data-sa="bparse" ${B.busy ? 'disabled' : ''}>${I.clip}${B.busy ? 'Разбираем…' : 'Разобрать'}</button></div></div></div>`;
+    } else {
+      const ready = B.rows.filter(r => !bkMissing(r).length).length;
+      h += `<div style="display:flex;align-items:center;justify-content:space-between;margin:2px 0 6px"><b style="font-size:16px">Найдено: ${B.rows.length} · готовы: ${ready}</b><button type="button" class="sa-lnk" data-sa="bedit">Изменить текст</button></div>`;
+      B.rows.forEach((r, i) => {
+        const miss = bkMissing(r), ok = !miss.length, post = r.delivery === 'post';
+        const sub = r._err ? `<small style="color:#b42318">${esc(r._err)}</small>`
+          : ok ? `<small>${esc(phTxt(r.phone))} · ${post ? 'индекс ' + esc(r.index) : 'курьер'}</small>`
+          : `<small style="color:#a15c00">Не хватает: ${miss.join(', ')} — нажмите, чтобы дописать</small>`;
+        h += `<div class="sa-li" data-bko="${i}" style="cursor:pointer"><span class="ic" style="${ok && !r._err ? 'color:#12805c' : 'color:#c27a00'}">${ok && !r._err ? I.check : '!'}</span>`
+          + `<div class="tx"><b>${esc(String(r.client || 'Без имени').split(' ')[0])}${r.city ? ' · ' + esc(r.city) : ''}</b>${sub}</div>`
+          + `<span class="sa-bdg ${post ? 'blue' : 'grey'}">${post ? 'Почта' : 'Курьер'} · ${esc(r.size)}</span></div>`;
+        if (B.open === i) {
+          const fi = (key, lbl, ph, extra) => `<div class="sa-fr"><label for="saBk_${key}">${lbl}</label><input id="saBk_${key}" data-bkf="${key}" value="${esc(r[key] || '')}" placeholder="${ph}" ${extra || ''}></div>`;
+          h += `<div class="sa-det" style="padding:6px 4px 12px">${fi('client', 'Имя', 'Имя и фамилия')}${fi('phone', 'Телефон', '+7 700 000 00 00', 'inputmode="tel"')}${fi('city', 'Город', 'Город получателя')}`
+            + (post ? fi('index', 'Индекс', '6 цифр', 'inputmode="numeric" maxlength="6"') : '') + fi('address', 'Адрес', 'Улица, дом, квартира')
+            + `<div class="sa-seg" style="margin-top:8px"><button type="button" data-bkdv="post" class="${post ? 'on' : ''}">Почта</button><button type="button" data-bkdv="courier" class="${post ? '' : 'on'}">Курьер</button></div>`
+            + `<div class="sa-sz"><span>Размер</span>${['S','M','L'].map(z => `<button type="button" data-bksz="${z}" class="${r.size === z ? 'on' : ''}">${z}</button>`).join('')}</div>`
+            + `<div class="btns"><button type="button" data-sa="bkclose">Готово</button><button type="button" data-bkdel="${i}">Убрать из списка</button></div></div>`;
+        }
+      });
+      h += `</div>`;
+    }
+    // общие настройки для всего списка
+    h += `<div class="sa-sec"><div class="sa-sh"><i>2</i><b>Для всех заказов</b></div>`
+      + `<div class="sa-seg"><button type="button" data-bdef="delivery:post" class="${D.delivery === 'post' ? 'on' : ''}">Почта</button><button type="button" data-bdef="delivery:courier" class="${D.delivery === 'courier' ? 'on' : ''}">Курьер</button></div>`
+      + `<div class="sa-sz"><span>Размер</span>${['S','M','L'].map(z => `<button type="button" data-bdef="size:${z}" class="${D.size === z ? 'on' : ''}">${z}</button>`).join('')}</div>`
+      + (zero ? `<div class="sa-ok"><i>${I.check}</i><div><b>Доставку оплачиваете по счёту</b><small>По вашему договору доставка считается раз в месяц.</small></div></div>`
+        : `<div style="color:#5d6984;font-size:14px;margin:10px 0 6px">Кто платит за доставку</div><div class="sa-seg"><button type="button" data-bdef="payer:sender" class="${D.payer === 'sender' ? 'on' : ''}">Отправитель</button><button type="button" data-bdef="payer:recipient" class="${D.payer === 'recipient' ? 'on' : ''}">Получатель</button></div>`
+          + (D.payer === 'sender' ? `<div class="sa-seg" style="margin-top:8px"><button type="button" data-bdef="pay:kaspi" class="${D.pay === 'kaspi' ? 'on' : ''}">Счёт Kaspi</button><button type="button" data-bdef="pay:cash" class="${D.pay === 'cash' ? 'on' : ''}">Наличными курьеру</button></div>` : ''))
+      + `<div style="color:#5d6984;font-size:13px;margin-top:8px">Почта или курьер и размер меняются у каждого заказа отдельно — нажмите на строку.</div></div>`;
+    if (B.err) h += `<div class="sa-err">${esc(B.err)}</div>`;
+    if (B.rows) {
+      const ready = B.rows.filter(r => !bkMissing(r).length).length;
+      h += `<button class="sa-save" type="button" data-sa="bcreate" ${B.busy || !ready ? 'disabled' : ''}>${B.busy ? 'Создаём…' : ready ? 'Создать ' + ready + ' ' + plural(ready, 'готовый заказ', 'готовых заказа', 'готовых заказов') : 'Допишите данные в строках'}</button>`;
+    }
+    return h + `</div>`;
+  }
+  function readBulk(){
+    const B = bkState();
+    const t = document.getElementById('saBulkT'); if (t) B.text = t.value;
+    if (B.rows && B.open >= 0 && B.rows[B.open]) {
+      const r = B.rows[B.open];
+      document.querySelectorAll('[data-bkf]').forEach(el => { r[el.dataset.bkf] = el.value; });
+      if (r.phone && ph10(r.phone).length === 10) r.phone = phTxt(r.phone);
+      r._err = '';
+    }
+  }
+  // индекс почтового заказа — по справочнику Казпочты, как в одиночной форме (kpFill работает с sa.draft)
+  async function bkIndex(r){
+    if (r.delivery !== 'post' || String(r.index || '').replace(/\D/g, '').length === 6 || !String(r.city || '').trim()) return;
+    const keep = [sa.draft, sa.kpNote, sa.kpAuto, sa.kpSeq];
+    try {
+      sa.draft = Object.assign(blankDraft(), {city: r.city || '', index: r.index || '', address: r.address || '', delivery: 'post'});
+      sa.kpAuto = ''; sa.kpNote = '';
+      await kpFill('paste');
+      if (String(sa.draft.index || '').replace(/\D/g, '').length === 6) r.index = sa.draft.index;
+    } catch(e) {}
+    ;[sa.draft, sa.kpNote, sa.kpAuto, sa.kpSeq] = keep;
+  }
+  async function bkParse(){
+    readBulk();
+    const B = bkState();
+    const t = document.getElementById('saBulkT');
+    if (t && !t.value.trim() && navigator.clipboard && navigator.clipboard.readText) { try { t.value = await navigator.clipboard.readText(); B.text = t.value; } catch(e) {} }
+    if (B.text.trim().length < 10) { toast('Вставьте в поле список получателей'); if (t) t.focus(); return; }
+    B.busy = true; B.err = ''; saPaint();
+    try {
+      const j = await call({action:'pa_parse_many', text: B.text});
+      if (lost(j)) return;
+      if (j.error) B.err = j.error;
+      else {
+        B.rows = (j.items || []).map(f => {
+          const r = {client: f.client || '', phone: f.phone ? phTxt(f.phone) : '', city: f.city || '', index: f.index || '', address: f.address || '',
+                     delivery: f.delivery === 'post' || f.delivery === 'courier' ? f.delivery : (f.index ? 'post' : B.def.delivery),
+                     size: /^[SML]$/.test(f.size || '') ? f.size : B.def.size};
+          r._autoDv = !(f.delivery === 'post' || f.delivery === 'courier' || f.index); r._autoSz = !/^[SML]$/.test(f.size || '');
+          return r;
+        });
+        B.open = -1;
+        for (const r of B.rows) await bkIndex(r);
+        toast('Найдено получателей: ' + B.rows.length + ' — проверьте список');
+      }
+    } catch(e) { B.err = 'Нет связи с сервером. Попробуйте ещё раз.'; }
+    B.busy = false; saPaint();
+  }
+  async function bkCreate(allowDup){
+    readBulk();
+    const B = bkState(), D = B.def;
+    const ready = B.rows.filter(r => !bkMissing(r).length);
+    if (!ready.length) return;
+    B.busy = true; B.err = ''; saPaint();
+    const made = [], dups = [];
+    try {
+      for (let i = 0; i < ready.length; i += 20) {
+        const part = ready.slice(i, i + 20);
+        const orders = part.map(r => {
+          let addr = String(r.address || '').trim();
+          if (r.delivery === 'post' && r.city.trim() && addr.toLowerCase().indexOf(r.city.trim().toLowerCase()) < 0) addr = r.city.trim() + ', ' + addr;
+          return {client: r.client.trim(), phone: ph10(r.phone), city: r.city.trim(), address: addr, index: String(r.index || '').replace(/\D/g, ''),
+                  delivery: r.delivery, size: r.size, payer: D.payer, pay: D.pay, allow_duplicate: !!(allowDup || r._dupOk)};
+        });
+        const j = await call({action:'pa_order_save', orders});
+        if (lost(j)) return;
+        if (j.error && !j.results) { B.err = j.error; break; }
+        (j.results || []).forEach(res => {
+          const r = part[(res.n || 0) - 1]; if (!r) return;
+          if (res.ok || res.id) { made.push(r); B.done.push({id: res.id, code: res.code, client: res.client || r.client, city: r.city, track: res.track || ''}); }
+          else if (res.existing) { r._err = 'У получателя уже есть заказ № ' + res.existing.code + ' — создать ещё один?'; r._dup = true; dups.push(r); }
+          else if (res.incomplete) r._err = 'Не хватает: ' + (res.missing || []).join(', ') + ((res.notes || []).length ? '. ' + res.notes.join('. ') : '');
+          else if (res.error) r._err = res.error;
+        });
+      }
+    } catch(e) { B.err = 'Нет связи с сервером. Часть заказов могла не сохраниться — обновите список заказов.'; }
+    B.rows = B.rows.filter(r => made.indexOf(r) < 0);
+    if (!B.rows.length) { B.rows = null; B.text = ''; }
+    B.busy = false; B.open = -1; saPaint();
+    if (made.length) { toast('Создано заказов: ' + made.length); saLoadHome(); }
+    if (dups.length && confirm('У ' + dups.length + ' ' + plural(dups.length, 'получателя', 'получателей', 'получателей') + ' уже есть заказы. Это новые посылки? «ОК» — создать и их.')) {
+      dups.forEach(r => { r._dupOk = true; r._err = ''; }); return bkCreate(false);
+    }
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  }
+  function vSaved(){
+    const s = sa.saved;
+    const kind = s.delivery === 'post' ? 'Почта' : 'Курьер';
+    const payTxt = s.sender ? (s.via === 'pickup_gold' ? 'наличными курьеру' : (sa.me.zero || {})[s.delivery] ? 'по счёту' : 'Kaspi') : 'платит получатель';
+    return `<div class="sa-card"><div class="sa-fh" style="border:0;padding:0"><span class="ic ok">${I.check}</span><div class="tx"><h2 class="sa-ttl">Заказ сохранён</h2>`
+      + `<small>№ ${esc(s.code)} · ${esc(String(s.client || '').split(' ')[0])}${s.city ? ' · ' + esc(s.city) : ''}</small></div></div>`
+      + (s.track ? `<div class="sa-tr">${I.bars}<div class="tx"><small>Трек-номер</small><b>${esc(s.track)}</b></div><button class="sa-cp" type="button" data-copy="${esc(s.track)}" aria-label="Скопировать трек">${I.copy}</button></div>`
+                 : `<div class="sa-tr">${I.bars}<div class="tx"><small>Номер заказа — напишите на пакете</small><b>${esc(s.code)}</b></div><button class="sa-cp" type="button" data-copy="${esc(s.code)}" aria-label="Скопировать номер">${I.copy}</button></div>`)
+      + `<div class="sa-chips"><span>${kind} · ${esc(s.size || 'S')}</span><span>${s.price != null ? money(s.price) + ' · ' : ''}${payTxt}</span></div>`
+      + `<div class="sa-acts"><button class="p" type="button" data-wb="${esc(s.id)}">${I.print}Накладная</button>${QR() ? '' : `<button class="s" type="button" data-edit="${esc(s.id)}">${I.pen}Изменить</button>`}</div></div>`
+      + `<button class="sa-new" type="button" data-sa="new">${I.plus}Новый заказ</button>`;
+  }
+  function badge(o){
+    const cs = o.courier_status || '';
+    if (/^опл/i.test(cs) || o.send === '5' || /вруч|получен/i.test(o.kz_status || '')) return ['Доставлен', 'ok'];
+    if (o.send === '8' || /отказ/i.test(cs)) return ['Отказ', 'err'];
+    if (o.send === '0' || o.at_warehouse) return ['В пути', 'ok'];
+    if (DONE.test(o.pickup_status || '') && !/отмен/i.test(o.pickup_status || '')) return ['Забрали', 'ok'];
+    if (Date.now() - new Date(o.created_at) < 30 * 60e3) return ['Новый', 'blue'];
+    return ['Ждёт курьера', 'warn'];
+  }
+  function ordRow(o, det){
+    const b = badge(o), first = String(o.client || 'получатель не указан').split(' ')[0];
+    const where = o.kind === 'post' ? (o.city || o.index || 'почта') : (o.city || '');
+    let h = `<div class="sa-li" data-oid="${esc(o.id)}"><span class="ic">${I.box}</span><div class="tx"><b>${esc(first)}${where ? ' · ' + esc(where) : ''}</b><small>№${esc(o.code)} · ${o.kind === 'post' ? 'Почта' : 'Курьер'}</small></div><span class="sa-bdg ${b[1]}">${b[0]}</span></div>`;
+    if (det && sa.openId === o.id) {
+      h += `<div class="sa-det"><div>${esc(o.client || '')} · ${esc(phTxt(o.phone))}</div><div>${esc([addrOf(o), o.index].filter(Boolean).join(', '))}</div>`
+        + `<div>Размер ${esc(o.size || 'S')} · ${o.sender ? 'платите вы' + (o.price != null ? ' ' + money(o.price) : '') : 'получатель платит ' + money(o.sum)}${o.courier_status ? ' · ' + esc(o.courier_status) : ''}</div>`
+        + (o.track ? `<div>Трек: <b>${esc(o.track)}</b></div>` : '')
+        + `<div class="btns"><button type="button" data-wb="${esc(o.id)}">Накладная</button>${o.editable ? `<button type="button" data-edit="${esc(o.id)}">Изменить</button>` : ''}`
+        + (o.track ? `<a href="?q=${encodeURIComponent(o.track)}">Где посылка</a>` : `<a href="?q=${encodeURIComponent(o.code)}">Где посылка</a>`) + `</div></div>`;
+    }
+    return h;
+  }
+  function todayList(k){
+    const xs = (sa.ords || []).filter(o => o.pickup_id === k.id);
+    if (!xs.length) return '';
+    return `<div class="sa-card sa-list"><h3>Заказы ${k.date === sa.me.today ? 'за сегодня' : 'на завтра'}<button class="sa-lnk" type="button" data-nav="parcels">Все →</button></h3>${xs.slice(0, 30).map(o => ordRow(o, true)).join('')}</div>`;
+  }
+
+  // ── ИНДЕКС ⇄ АДРЕС ПО СПРАВОЧНИКУ КАЗПОЧТЫ (16.12.2026) ──
+  /* Копия правил CRM (kpIndexTable, kpOfficeAddress, kpAddrMatch в js/01-yadro.js): страница CRM
+     здесь не подключена. Меняете правило там — поправьте и здесь. Только почтовые заказы.
+     Есть индекс → город и (если адреса нет) адрес отделения. Нет индекса → индекс по городу и
+     адресу: сначала индекс дома у Казпочты (kpHouse), иначе по справочнику — отделение на этой
+     улице, иначе главное (с нулями на конце); ставится всегда, другие отделения — кнопками. */
+  let kpT = null, kpW = null, kpC = null;
+  function kpTbl(){
+    if (kpT) return Promise.resolve(kpT);
+    if (!kpW) kpW = fetch('assets/kazpost-index.json?v=5c674e0b').then(r => r.ok ? r.json() : null)
+      .then(j => (kpT = (j && j.i) || {})).catch(() => (kpT = {}));
+    return kpW;
+  }
+  const KP_REAL = /^(0[1-9]|1[0-9]|20)\d{4}$/;
+  const KP_MARK = /^(г|гор|город|қ|с|село|п|пос|поселок|пгт|ст|станция|аул|а)$/;
+  const KP_STR = /^(ул|улица|уч|пр|просп|проспект|пр-т|мкр|микрорайон|д|дом|кв|шоссе|пер|переулок|бульвар|б-р|тупик|квартал|проезд|тракт|жм|жилой)$/;
+  const KP_OBL = {вко:'восточно', зко:'западно', ско:'северно', юко:'южно', кзо:'кызылорд', акм:'акмолин', актоб:'актюбин'};
+  const kpN = t => String(t || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-яәғқңөұүһі0-9-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const kpZ = k => k.length - k.replace(/0+$/, '').length;
+  const kpA = r => String((r && r.a) || '').replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
+  function kpPlace(r){
+    const city = [r.ct, r.c].filter(Boolean).join(' ');
+    const obl = r.o && r.o !== r.c ? r.o : '';
+    const rb = (r.r || '').replace(/\s*район\s*/i, '').trim().toLowerCase();
+    const ray = r.r && r.ct !== 'г.' && !(r.o && r.o === r.c) && rb !== String(r.c || '').toLowerCase() ? r.r : '';
+    return [city, ray, obl].filter(Boolean).join(', ');
+  }
+  function kpRegion(norm, o){
+    const w = kpN(o).split(' ')[0]; if (!w || w.length < 5) return false;
+    const st = w.slice(0, 7), toks = norm.split(' ');
+    return toks.some(t => t.indexOf(st) === 0 || (st.indexOf(t) === 0 && t.length >= 6)) || toks.some(t => KP_OBL[t] && w.indexOf(KP_OBL[t]) === 0);
+  }
+  function kpCityIdx(tbl){
+    if (!kpC) { kpC = {}; for (const k in tbl) { if (!KP_REAL.test(k)) continue; const n = kpN(tbl[k].c); if (n) (kpC[n] || (kpC[n] = [])).push(k); } }
+    return kpC;
+  }
+  /* «Общий индекс города» (16.12.2026): главный индекс города, где отделений больше одного
+     (больше всего нулей на конце — 010000 Астана, 050000 Алматы). Такой индекс клиенты пишут вместо
+     индекса своего дома — его заменяем индексом дома по адресу; любой другой индекс оставляем. */
+  function kpIsCityMain(tbl, idx){
+    const r = tbl[idx]; if (!r || !KP_REAL.test(idx)) return false;
+    const codes = (kpCityIdx(tbl)[kpN(r.c)] || []).slice(); if (codes.length < 2) return false;
+    codes.sort((x, y) => kpZ(y) - kpZ(x) || x.localeCompare(y));
+    return codes[0] === idx;
+  }
+  function kpMatch(tbl, text){
+    const norm = kpN(text); if (norm.length < 3) return null;
+    kpCityIdx(tbl);
+    const w = norm.split(' '); let best = null;
+    for (let i = 0; i < w.length; i++) for (let len = Math.min(4, w.length - i); len >= 1; len--) {
+      const name = w.slice(i, i + len).join(' ');
+      if (!kpC[name]) continue;
+      if (i > 0 && KP_STR.test(w[i - 1])) break;
+      const c = {len, at: i, mark: i > 0 && KP_MARK.test(w[i - 1]) ? 1 : 0, codes: kpC[name]};
+      if (!best || c.len > best.len || (c.len === best.len && (c.mark > best.mark || (c.mark === best.mark && c.at < best.at)))) best = c;
+      break;
+    }
+    if (!best) return null;
+    let codes = best.codes.slice();
+    if (codes.length > 1) { const n2 = codes.filter(k => kpRegion(norm, tbl[k].o)); if (n2.length) codes = n2; }
+    const street = codes.filter(k => { const st = kpN(tbl[k].a).split(' ').filter(x => x.length > 5);
+      return st.some(x => w.some(t => t.length > 5 && (t.indexOf(x.slice(0, 6)) === 0 || x.indexOf(t.slice(0, 6)) === 0))); });
+    codes.sort((a, b) => kpZ(b) - kpZ(a) || a.localeCompare(b));
+    return {codes, street, rec: tbl[codes[0]]};
+  }
+  /* ── Индекс ДОМА у самой Казпочты (16.12.2026) ──
+     api.post.kz/api/byAddress/<текст> — открытый поиск адресов Казпочты (тот же, что на post.kz «Индекс»):
+     до 35 домов, у каждого старый 6-значный индекс (oldPostcode). Поиск нечёткий — оставляем только
+     дома этого города и этой улицы, берём дом с тем же номером, иначе самый частый индекс улицы.
+     Не нашли — справочник отделений (ниже). Уходит только город и адрес. */
+  const KP_KZ = {'ә':'а','ғ':'г','қ':'к','ң':'н','ө':'о','ұ':'у','ү':'у','һ':'х','і':'и'};
+  const kpF = t => kpN(t).replace(/[әғқңөұүһі]/g, c => KP_KZ[c]);
+  const KP_LOC = /город|село|поселок|посёлок|аул|станц|кент|поселение/i;
+  const KP_STREET = /улица|проспект|переулок|микрорайон|бульвар|шоссе|квартал|массив|тупик|проезд|площадь|набережн|аллея|трасса|тракт/i;
+  const KP_JUNK = /^(г|гор|город|с|село|п|пос|поселок|пгт|аул|ул|улица|пр|просп|проспект|пр-т|мкр|микрорайон|д|дом|пер|переулок|бульвар|б-р|шоссе|квартал|кв-л|жм|жилой|массив|район|р-н|рн|обл|область|казахстан|рк|республика|корпус|корп|блок|здание|строение)$/;
+  const kpHouseCache = {};
+  function kpCleanAddr(a){
+    return String(a || '').replace(/\b\d{6}\b/g, ' ')
+      .replace(/(^|[\s,.])(квартира|кв-ра|кв|офис|оф|подъезд|подьезд|под|этаж|эт|п-д)\.?\s*№?\s*\d[\dа-яa-z\/-]*/gi, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function kpHouseNo(a){
+    const t = kpCleanAddr(a).toLowerCase();
+    let m = t.match(/(?:^|[\s,.])(?:д|дом|үй)\.?\s*№?\s*(\d+\s*[а-яa-z]?(?:\s*[\/-]\s*\d+)?)/);
+    if (!m) { const all = t.match(/\d+\s*[а-яa-z]?(?:\s*[\/-]\s*\d+)?(?![\dа-яa-z])/g); m = all && [0, all[all.length - 1]]; }
+    return m ? String(m[1]).replace(/\s+/g, '').replace('-', '/') : '';
+  }
+  async function kpHouse(city, address){
+    const cityF = kpF(city), addr = kpCleanAddr(address);
+    if (!cityF || addr.replace(/[^а-яa-zәғқңөұүһі]/gi, '').length < 3) return null;
+    const q = (kpF(addr).indexOf(cityF) >= 0 ? addr : city + ', ' + addr).slice(0, 160);
+    let data = kpHouseCache[q];
+    if (data === undefined) {
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const tm = ctl ? setTimeout(() => ctl.abort(), 7000) : 0;
+      try {
+        const r = await fetch('https://api.post.kz/api/byAddress/' + encodeURIComponent(q) + '?from=0', ctl ? {signal: ctl.signal} : {});
+        data = r.ok ? ((await r.json()).data || []) : null;
+      } catch(e) { data = null; }
+      clearTimeout(tm);
+      if (data) kpHouseCache[q] = data;
+    }
+    if (!data || !data.length) return null;
+    const cityToks = cityF.split(' ');
+    const toks = kpF(addr).replace(/-/g, ' ').split(' ').filter(t => t.length >= 4 && !/\d/.test(t) && !KP_JUNK.test(t) && cityToks.indexOf(t) < 0);
+    if (!toks.length) return null;
+    const house = kpHouseNo(address).toLowerCase(), base = house.replace(/\D.*$/, '');
+    const addrN = ' ' + kpF(addr).replace(/-/g, ' ') + ' ';
+    const hits = [];
+    for (const x of data) {
+      const f = x && x.fullAddress; if (!f) continue;
+      const pc = String(f.oldPostcode || ''); if (!KP_REAL.test(pc)) continue;
+      const parts = f.parts || [];
+      if (!parts.some(p => kpF(p.nameRus) === cityF && p.type && KP_LOC.test(p.type.nameRus || '') && !/район/i.test(p.type.nameRus || ''))) continue;
+      const stFull = parts.filter(p => p.type && KP_STREET.test(p.type.nameRus || '')).map(p => kpF(p.nameRus).replace(/-/g, ' ')).join(' ');
+      const st = stFull.split(' ').filter(w => w.length >= 4);
+      if (!st.length || !toks.some(t => st.some(w => w.indexOf(t.slice(0, 5)) === 0 || t.indexOf(w.slice(0, 5)) === 0))) continue;
+      const num = String(f.number || '').toLowerCase().replace(/\s+/g, '');
+      hits.push({pc, num, full: addrN.indexOf(' ' + stFull + ' ') >= 0 ? 1 : 0, txt: x.addressRus || f.address || ''});
+    }
+    if (!hits.length) return null;
+    hits.sort((a, b) => b.full - a.full);   // сначала улица, названная целиком («Аксай-4», а не любой «Аксай»)
+    const ex = house && (hits.find(h => h.num === house) || (base && hits.find(h => h.num.replace(/\D.*$/, '') === base && h.num.replace(/^\d+/, '') === '')));
+    if (ex) return {code: ex.pc, how: 'house', txt: ex.txt};
+    const cnt = {}; hits.forEach(h => { cnt[h.pc] = (cnt[h.pc] || 0) + 1; });
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || kpZ(a) - kpZ(b))[0];
+    return {code: top, how: 'street', txt: hits.find(h => h.pc === top).txt.replace(/,\s*(дом|здание|строение)\s+\S+$/i, '')};
+  }
+  /* src: 'paste' | 'index' | 'addr'. Возвращает true, если что-то поменялось (поле или подсказка).
+     Индекс, набранный руками, адрес не трогает; адрес, набранный руками, не затирается. */
+  async function kpFill(src){
+    const d = sa.draft, was = JSON.stringify([d.city, d.index, d.address, sa.kpNote]);
+    if (d.delivery !== 'post') { sa.kpNote = ''; return was !== JSON.stringify([d.city, d.index, d.address, sa.kpNote]); }
+    const tbl = await kpTbl(); if (!tbl || !Object.keys(tbl).length) return false;
+    const idx = String(d.index || '').replace(/\D/g, '');
+    const btn = k => `<button type="button" data-kpidx="${k}">${k}${tbl[k] && kpA(tbl[k]) ? ' · ' + esc(kpA(tbl[k])) : ''}</button>`;
+    if (idx.length === 6 && !(src === 'addr' && idx === sa.kpAuto)) {
+      const r = tbl[idx];
+      if (!r) sa.kpNote = `<span class="bad">⚠ Индекса ${idx} нет в справочнике Казпочты — проверьте цифры</span>`;
+      else {
+        if (!d.city.trim()) d.city = r.c;
+        const other = d.city.trim() && kpN(d.city) !== kpN(r.c) && kpN(d.address).indexOf(kpN(r.c)) < 0;
+        if (!d.address.trim() && kpA(r)) d.address = kpA(r);
+        else if (!other && kpIsCityMain(tbl, idx) && kpN(d.address) !== kpN(kpA(r))) {
+          const city0 = d.city, addr0 = d.address, idx0 = d.index, seq = sa.kpSeq = (sa.kpSeq || 0) + 1;
+          const hc = await kpHouse(d.city.trim() || r.c, d.address);
+          if (seq !== sa.kpSeq || d.city !== city0 || d.address !== addr0 || d.index !== idx0) return false;   // пока ждали — поля поменяли
+          if (hc && hc.code !== idx) {
+            d.index = hc.code; sa.kpAuto = hc.code;
+            sa.kpNote = `📮 ${idx} — общий индекс города ${esc(r.c)}. По ${hc.how === 'house' ? 'дому' : 'улице'} — <b>${hc.code}</b>: ${esc(hc.txt)}${hc.how === 'street' ? ' (этот дом у Казпочты не нашли — сверьте с бланком)' : ''}`;
+            return was !== JSON.stringify([d.city, d.index, d.address, sa.kpNote]);
+          }
+        }
+        sa.kpNote = other ? `<span class="bad">⚠ Индекс ${idx} — это ${esc(kpPlace(r))}, а город указан «${esc(d.city)}». Проверьте.</span>`
+          : `📮 Индекс ${idx} — ${esc(kpPlace(r))}${kpA(r) ? ', отделение ' + esc(kpA(r)) : ''}`;
+      }
+    } else {
+      const m = kpMatch(tbl, [d.city, d.address].filter(Boolean).join(', '));
+      const city0 = d.city, addr0 = d.address, seq = sa.kpSeq = (sa.kpSeq || 0) + 1;
+      const hc = (d.city.trim() || (m && m.rec.c) || '') && d.address.trim() ? await kpHouse(d.city.trim() || m.rec.c, d.address) : null;
+      if (seq !== sa.kpSeq || d.city !== city0 || d.address !== addr0) return false;   // пока ждали — поля поменяли
+      if (hc) {
+        if (!d.city.trim() && m) d.city = m.rec.c;
+        d.index = hc.code; sa.kpAuto = hc.code;
+        sa.kpNote = `📮 Индекс ${hc.code} подставлен по ${hc.how === 'house' ? 'дому' : 'улице'} — ${esc(hc.txt)}${hc.how === 'street' ? ' (этот дом у Казпочты не нашли — сверьте с бланком)' : ''}`;
+      } else if (!m) sa.kpNote = (d.city.trim() || d.address.trim()) ? `<span class="bad">Город не нашли в справочнике Казпочты — впишите индекс</span>` : '';
+      else {
+        if (!d.city.trim()) d.city = m.rec.c;
+        const place = [m.rec.ct, m.rec.c].filter(Boolean).join(' ');
+        const onSt = m.street[0] && m.codes.indexOf(m.street[0]) >= 0 ? m.street[0] : '';
+        const code = (idx && idx === sa.kpAuto && m.codes.indexOf(idx) >= 0) ? idx : (onSt || m.codes[0]);
+        d.index = code; sa.kpAuto = code;
+        const many = m.codes.length > 8;
+        const why = m.codes.length === 1 ? 'единственное отделение' : onSt === code ? 'отделение на этой улице' : kpZ(code) ? 'главное отделение' : 'первое по справочнику';
+        const alt = [...m.street, ...m.codes.filter(k => m.street.indexOf(k) < 0)].filter(k => k !== code).slice(0, 6);
+        sa.kpNote = `📮 Индекс ${code} подставлен — ${esc(place)} (${why}${m.codes.length > 1 ? ', всего отделений ' + m.codes.length : ''})`
+          + (many ? '. <b>Индекс зависит от улицы — сверьте с бланком</b>' : '')
+          + (alt.length ? '<div class="kpb">' + alt.map(btn).join('') + '</div>' : '');
+      }
+    }
+    return was !== JSON.stringify([d.city, d.index, d.address, sa.kpNote]);
+  }
+
+  // ── сохранение и разбор ──
+  function readForm(){
+    const d = sa.draft; const box = document.getElementById('saForm'); if (!box) return;
+    box.querySelectorAll('[data-fk]').forEach(el => { d[el.dataset.fk] = el.value; });
+    const t = document.getElementById('saPaste'); if (t) d.paste = t.value;
+  }
+  async function doParse(){
+    readForm();
+    const t = document.getElementById('saPaste');
+    if (t && !t.value.trim() && navigator.clipboard && navigator.clipboard.readText) { try { t.value = await navigator.clipboard.readText(); sa.draft.paste = t.value; } catch(e) {} }
+    const text = (sa.draft.paste || '').trim();
+    if (text.length < 5) { toast('Вставьте в поле сообщение с данными получателя'); if (t) t.focus(); return; }
+    sa.parsing = true; sa.err = ''; saPaint();
+    try {
+      const j = await call({action:'pa_parse', text});
+      if (lost(j)) return;
+      if (j.error) sa.err = j.error;
+      else {
+        const f = j.fields || {}, d = sa.draft;
+        ['client','phone','city','index','address'].forEach(x => { if (f[x]) d[x] = String(f[x]); });
+        if (f.delivery === 'post' || f.delivery === 'courier') d.delivery = f.delivery;
+        if (/^[SML]$/.test(f.size || '')) d.size = f.size;
+        if (d.phone) d.phone = phTxt(d.phone);
+        if (f.index && !f.delivery) d.delivery = 'post';
+        sa.kpAuto = ''; sa.kpNote = '';
+        try { await kpFill('paste'); } catch(e) {}
+        toast('Данные разобраны — проверьте поля');
+      }
+    } catch(e) { sa.err = 'Нет связи с сервером. Попробуйте ещё раз.'; }
+    sa.parsing = false; saPaint();
+  }
+  async function doSave(allowDup){
+    readForm();
+    const d = sa.draft, post = d.delivery === 'post';
+    let addr = d.address.trim();
+    if (post && d.city.trim() && addr.toLowerCase().indexOf(d.city.trim().toLowerCase()) < 0) addr = d.city.trim() + ', ' + addr;
+    const order = {client: d.client.trim(), phone: ph10(d.phone), city: d.city.trim(), address: addr, index: d.index.replace(/\D/g, ''),
+                   delivery: d.delivery, size: d.size, payer: d.payer, pay: d.pay, allow_duplicate: !!allowDup};
+    sa.busy = true; sa.err = ''; saPaint();
+    try {
+      const j = await call(Object.assign({action:'pa_order_save', order}, sa.editId ? {id: sa.editId} : {}));
+      if (lost(j)) return;
+      const r = sa.editId ? j : ((j.results || [])[0] || j);
+      if (j.error && !r.id) sa.err = j.error;
+      else if (r.incomplete) sa.err = 'Не хватает: ' + (r.missing || []).join(', ') + ((r.notes || []).length ? '. ' + r.notes.join('. ') : '');
+      else if (r.existing) {
+        sa.busy = false;
+        const ex = r.existing;
+        if (confirm('На этот номер уже есть заказ № ' + ex.code + (ex.client ? ' (' + ex.client + ')' : '') + (ex.track ? ', трек ' + ex.track : '') + '.\n\nЭто новая посылка? «ОК» — создать ещё один заказ.')) return doSave(true);
+        sa.err = 'Заказ не создан — у получателя уже есть заказ № ' + ex.code + '.';
+      } else if (r.error) sa.err = r.error;
+      else if (r.ok || r.id) {
+        sa.saved = Object.assign({}, r, {client: r.client || order.client, city: post ? '' : (r.to || order.city)});
+        if (post && order.city) sa.saved.city = order.city;
+        sa.editId = null; sa.draft = blankDraft();
+        sa.busy = false; saPaint(); window.scrollTo({top: 0, behavior: 'smooth'});
+        saLoadHome(); return;
+      } else sa.err = 'Не удалось сохранить заказ.';
+    } catch(e) { sa.err = 'Нет связи с сервером. Попробуйте ещё раз.'; }
+    sa.busy = false; saPaint();
+    const er = document.querySelector('#saForm .sa-err'); if (er) er.scrollIntoView({block:'center', behavior:'smooth'});
+  }
+  function startEdit(id){
+    const o = (sa.ords || []).find(x => x.id === id) || (sa.saved && sa.saved.id === id ? sa.saved : null);
+    if (!o) return;
+    if (o.editable === false) { toast('Заказ уже у курьера — изменить можно через менеджера'); return; }
+    const full = (sa.ords || []).find(x => x.id === id) || {};
+    sa.draft = Object.assign(blankDraft(), {client: full.client || o.client || '', phone: phTxt(full.phone || ''), city: full.city || '', index: full.index || '', address: full.address || '',
+      delivery: full.kind || o.delivery || 'post', size: full.size || o.size || 'S', payer: (full.sender != null ? full.sender : o.sender) ? 'sender' : 'recipient', pay: (full.via || o.via) === 'pickup_gold' ? 'cash' : 'kaspi'});
+    sa.editId = id; sa.saved0code = full.code || o.code; sa.saved = null; sa.err = ''; sa.view = 'home'; saPaint();
+    const f = document.getElementById('saForm'); if (f) f.scrollIntoView({behavior:'smooth'});
+  }
+  async function callCourier(){
+    const m = sa.me, p = m.partner || {};
+    sa.busy = true; sa.err = ''; saPaint();
+    try {
+      const j = await call({action:'pa_create', data:{day: m.today_ok ? 'today' : 'tomorrow', orders: '', address: p.address || '', comment: ''}});
+      if (lost(j)) return;
+      if (j.error) sa.err = j.error;
+      else { toast('Курьер вызван на ' + ruDay(j.day) + ', ' + (j.window || 'с 11:00 до 16:00')); sa.saved = null; sa.editId = null; }
+    } catch(e) { sa.err = 'Нет связи с сервером. Попробуйте ещё раз.'; }
+    sa.busy = false; await saLoadHome();
+  }
+  async function pkSave(){
+    const k = activePk(); if (!k) return;
+    const address = document.getElementById('saPkAddr').value.trim(), comment = document.getElementById('saPkCm').value.trim();
+    try {
+      const j = await call({action:'pa_pickup_update', pickup: k.id, data:{address, comment}});
+      if (lost(j)) return;
+      if (j.error) { toast(j.error); return; }
+      k.address = address; k.comment = comment; sa.pkEdit = false; toast('Заявка изменена'); saPaint();
+    } catch(e) { toast('Нет связи с сервером'); }
+  }
+
+  // ── накладная ──
+  function loadBarcode(){
+    if (window.JsBarcode) return Promise.resolve();
+    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  }
+  async function waybill(id){
+    const o = Object.assign({}, (sa.saved && sa.saved.id === id) ? sa.saved : {}, (sa.ords || []).find(x => x.id === id) || {});
+    if (!o.code) return;
+    const p = (sa.me.partner || {}), post = (o.kind || o.delivery) === 'post';
+    const to = String(o.city || '').trim() || (post ? 'Почта' : '—');
+    const sub = post ? ('Почта' + (o.index ? ' · индекс ' + o.index : '')) : 'Курьер до двери';
+    const pay = o.sender
+      ? `<div class="py ok"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#000"/><path d="M7 12.5l3.3 3.3L17.2 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Доставка оплачена отправителем</div>`
+      : `<div class="py cod"><span>Оплата доставки<br>при получении</span><b>${esc(money(o.sum))}</b></div>`;
+    const box = document.createElement('div'); box.id = 'saPrint';
+    box.innerHTML = `<div class="sa-wb">`
+      + `<div class="wh"><img src="assets/logo-white.svg" alt="JYLDAM LOGISTICS"><div class="d"><small>НАКЛАДНАЯ</small><b>${esc(fmtD(dayOf(o.created_at || Date.now())))}</b></div></div>`
+      + `<div class="wr"><div class="to"><span class="lb">КУДА</span><b>${esc(to)}</b><span>${esc(sub)}</span></div>`
+      + `<div class="sq"><b>${esc(String(o.size || 'S').toUpperCase())}</b><small>РАЗМЕР</small></div>`
+      + `<div class="sq k"><b>${post ? 'П' : 'К'}</b><small>${post ? 'ПОЧТА' : 'КУРЬЕР'}</small></div></div>`
+      + `<div class="bc"><svg id="saBc"></svg><div class="n">${esc(o.code)}</div>${o.track ? '<div class="t">Трек: ' + esc(o.track) + '</div>' : ''}</div>`
+      + `<div class="rc"><span class="lb">ПОЛУЧАТЕЛЬ</span><div class="nm">${esc(o.client || '')}</div><div class="ph">${esc(phTxt(o.phone))}</div><div class="ad">${esc(addrOf(o))}</div></div>`
+      + `<div class="sd"><span class="lb">ОТПРАВИТЕЛЬ</span><div class="nm">${esc(p.name || '')}</div><div class="ad">${esc([p.city, p.address].filter(Boolean).join(', '))}</div></div>`
+      + pay
+      + `<div class="ft"><span>Отследить: jyldam-crm.kz</span><span>JYLDAM LOGISTICS</span></div></div>`
+      + `<div class="sa-wbb"><button type="button" style="background:#eef1fb;color:#1d3a9e" data-wbx>Закрыть</button><button type="button" style="background:#1d3a9e;color:#fff" data-wbp>Печать</button></div>`;
+    document.body.appendChild(box);
+    const wb = box.querySelector('.sa-wb'), fit = () => { const w = wb.offsetWidth || 378; wb.style.zoom = Math.min(1, (window.innerWidth - 24) / w); };
+    const cb = wb.querySelector('.wr .to b'); for (let f = 17; f > 9 && cb.scrollWidth > cb.clientWidth; f -= .5) cb.style.fontSize = f + 'pt';
+    fit(); window.addEventListener('resize', fit);
+    box.querySelector('[data-wbx]').onclick = () => { window.removeEventListener('resize', fit); box.remove(); };
+    box.querySelector('[data-wbp]').onclick = () => { document.body.classList.add('sa-printing'); wb.style.zoom = 1; window.print(); setTimeout(() => { document.body.classList.remove('sa-printing'); fit(); }, 500); };
+    try { await loadBarcode(); JsBarcode('#saBc', String(o.code), {format:'CODE128', height:80, width:2.6, displayValue:false, margin:0}); } catch(e) {}
+  }
+
+  // ── Посылки ──
+  function vParcels(){
+    const seg = `<div class="sa-seg" style="margin-top:14px"><button type="button" data-psub="orders" class="${sa.psub === 'orders' ? 'on' : ''}">Заказы</button><button type="button" data-psub="pickups" class="${sa.psub === 'pickups' ? 'on' : ''}">Заявки на забор</button></div>`;
+    let h = `<div class="sa-card"><h2 class="sa-vh">Посылки</h2><div style="color:#5d6984;font-size:14.5px">За последние 30 дней</div>${seg}`;
+    if (sa.psub === 'pickups') return h + `<div id="saPkList" style="margin-top:12px"></div></div>`;
+    h += `<div class="sa-srch">${I.search}<input id="saOq" type="search" placeholder="Номер, трек, имя или телефон" value="${esc(sa.oq)}"></div>`;
+    const fl = [['', 'Все'], ['wait', 'Ждут курьера'], ['way', 'В пути'], ['done', 'Доставлены'], ['bad', 'Отказ']];
+    h += `<div class="sa-chips">${fl.map(([v, t]) => `<button type="button" data-of="${v}" class="sa-bdg ${sa.ofilt === v ? 'blue' : 'grey'}" style="border:0;cursor:pointer;height:34px">${t}</button>`).join('')}</div>`;
+    if (sa.ords === null) return h + `<div class="sa-load">Загружаем…</div></div>`;
+    const q = sa.oq.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+    const map = {wait:['Ждёт курьера','Новый','Забрали'], way:['В пути'], done:['Доставлен'], bad:['Отказ']};
+    const xs = (sa.ords || []).filter(o => {
+      if (sa.ofilt && map[sa.ofilt].indexOf(badge(o)[0]) < 0) return false;
+      if (!q) return true;
+      return [o.code, o.track, o.client].some(v => String(v || '').toLowerCase().indexOf(q) >= 0) || (qd.length >= 4 && String(o.phone || '').indexOf(qd) >= 0);
+    });
+    if (!xs.length) return h + `<div class="sa-load">${q || sa.ofilt ? 'Ничего не найдено' : 'Заказов за 30 дней нет'}</div></div>`;
+    let last = '', body = '';
+    xs.slice(0, 300).forEach(o => { const d = dayOf(o.created_at); if (d !== last) { last = d; body += `<div class="sa-day">${d === sa.me.today ? 'Сегодня' : esc(fmtD(d))}</div>`; } body += ordRow(o, true); });
+    return h + `<div class="sa-list" id="saOl">${body}</div>${xs.length > 300 ? '<div class="sa-more">Показаны 300 — уточните поиск</div>' : ''}</div>`;
+  }
+
+  // ── Финансы ──
+  function curMonth(){ return String(sa.me.today || new Date().toISOString()).slice(0, 7); }
+  function shiftMonth(m, k){ let [y, mm] = m.split('-').map(Number); mm += k; if (mm < 1) { mm = 12; y--; } if (mm > 12) { mm = 1; y++; } return y + '-' + String(mm).padStart(2, '0'); }
+  const MON = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+  async function finLoad(){
+    if (!sa.finMonth) sa.finMonth = curMonth();
+    sa.finBusy = true; saPaint();
+    try { const j = await call({action:'pa_finance', month: sa.finMonth}); if (lost(j)) return; sa.fin = j.error ? {error: j.error} : j; }
+    catch(e) { sa.fin = {error:'Нет связи с сервером.'}; }
+    sa.finBusy = false; if (sa.view === 'fin') saPaint();
+  }
+  function vFin(){
+    if (!sa.finMonth) sa.finMonth = curMonth();
+    const [y, mm] = sa.finMonth.split('-');
+    let h = `<div class="sa-card"><h2 class="sa-vh">Финансы</h2><div class="sa-mon" style="margin-top:12px"><button type="button" data-mon="-1" aria-label="Прошлый месяц">‹</button><b>${MON[+mm - 1]} ${y}</b><button type="button" data-mon="1" ${sa.finMonth >= curMonth() ? 'disabled style="opacity:.35"' : ''} aria-label="Следующий месяц">›</button></div>`;
+    const f = sa.fin;
+    if (!f || sa.finBusy) return h + `<div class="sa-load">Загружаем…</div></div>`;
+    if (f.error) return h + `<div class="sa-err">${esc(f.error)}</div></div>`;
+    const mo = f.month_orders || {}, dbt = f.debt || {};
+    h += `<div class="sa-kp"><div class="big"><small>К оплате сейчас — доставка, которую платите вы</small><b>${money(dbt.open)}</b><em>${dbt.open_n || 0} ${plural(dbt.open_n || 0, 'заказ', 'заказа', 'заказов')} ещё без счёта${dbt.invoiced ? ' · в счетах ' + money(dbt.invoiced) : ''}</em></div>`
+      + `<div><small>Заказов за месяц</small><b>${mo.orders || 0}</b><em>курьер ${mo.courier || 0} · почта ${mo.post || 0}</em></div>`
+      + `<div><small>Доставлено</small><b>${mo.delivered || 0}</b><em>отказ ${mo.refused || 0}</em></div>`
+      + `<div><small>Платите вы</small><b>${money(mo.sender_sum)}</b><em>${mo.sender_n || 0} заказ. · наличными ${money(mo.cash_sum)}</em></div>`
+      + `<div><small>Платит получатель</small><b>${money(mo.recipient_sum)}</b><em>${mo.recipient_n || 0} заказ.</em></div>`
+      + `<div><small>Оплачено вами за месяц</small><b>${money(dbt.paid_month)}</b></div>`
+      + `<div><small>Выставлено в счетах</small><b>${money(dbt.invoiced)}</b><em>${dbt.invoiced_n || 0} заказ.</em></div></div>`;
+    const inv = f.invoices || [];
+    h += `</div><div class="sa-card"><h3 style="margin:0 0 4px;font-size:19px;font-weight:800">Счета</h3>`;
+    h += inv.length ? inv.map(v => { const st = v.status === 'paid' ? ['Оплачен', 'ok'] : v.status === 'pending' ? ['Ждёт оплаты', 'warn'] : ['Закрыт', 'grey'];
+      return `<div class="sa-inv"><div class="tx"><b>${money(v.amount)}</b><small>${esc(fmtD(dayOf(v.created_at)))} · ${v.n || 0} ${plural(v.n || 0, 'заказ', 'заказа', 'заказов')}${v.from ? ' · за ' + esc(fmtD(v.from)) + (v.to && v.to !== v.from ? '—' + esc(fmtD(v.to)) : '') : ''}</small></div><span class="sa-bdg ${st[1]}">${st[0]}</span></div>`; }).join('')
+      : `<div style="color:#5d6984;font-size:14.5px;padding:8px 0">Счетов пока не было. Доставку, которую платите вы, менеджер выставляет счётом Kaspi — ссылка придёт на ваш номер.</div>`;
+    return h + `</div>`;
+  }
+
+  // ── Профиль ──
+  function vProf(){
+    const m = sa.me, p = m.partner || {}, pr = m.prices || {}, z = m.zero || {};
+    const row = (k) => `<tr><td>${k === 'courier' ? 'Курьер' : 'Почта'}</td>${['S','M','L'].map(s => `<td>${z[k] ? 'по счёту' : (pr[k] || {})[s] != null ? money(pr[k][s]) : '—'}</td>`).join('')}</tr>`;
+    return `<div class="sa-card"><h2 class="sa-vh">${esc(p.name || 'Магазин')}</h2><div class="sa-kv"><span>Город</span><b>${esc(p.city || '—')}</b><span>Адрес забора</span><b>${esc(p.address || '—')}</b>`
+      + (m.via_qr ? `<span>Вход</span><b>по QR-коду</b>` : `<span>Телефон</span><b>${esc(phTxt(m.phone))}</b>`)
+      + `${p.manager ? `<span>Менеджер</span><b>${esc(p.manager)}</b>` : ''}</div>`
+      + (p.standard ? `<div class="sa-note" style="background:#eef2fc;color:#1d3a9e;margin-top:14px">${I.clock}<div>До проверки менеджером действуют стандартные цены. После проверки встанут цены из договора.</div></div>` : '')
+      + `<h3 style="margin:18px 0 0;font-size:17px;font-weight:800">Цены доставки</h3><table class="sa-pr"><tr><th></th><th>S</th><th>M</th><th>L</th></tr>${row('post')}${row('courier')}</table>`
+      + `<div style="color:#8a93ab;font-size:13px;margin-top:6px">S 30 × 40 см · M 50 × 60 см · L 65 × 80 см</div></div>`
+      + `<div class="sa-card" style="padding:6px 18px">`
+      + `<button class="sa-mb" type="button" data-nav="chat"><span class="ic">${I.chat}</span><span>Создать заказы списком<small>Ассистент разберёт сразу несколько получателей</small></span><span class="chev">${I.right}</span></button>`
+      + `<a class="sa-mb" href="https://wa.me/77072109898?text=${encodeURIComponent('Здравствуйте! Пишу из кабинета магазина ' + (p.name || ''))}" target="_blank" rel="noopener"><span class="ic" style="color:#1f9a4d;background:#e5f3e9">${I.wa}</span><span>Написать в WhatsApp<small>+7 707 210 98 98</small></span><span class="chev">${I.right}</span></a>`
+      + `<a class="sa-mb" href="tel:+77072109898"><span class="ic">${I.phone}</span><span>Позвонить<small>Перенести заявку, сменить пароль</small></span><span class="chev">${I.right}</span></a>`
+      + `<button class="sa-mb red" type="button" data-sa="logout"><span class="ic">${I.out}</span><span>Выйти</span></button></div>`;
+  }
+  function vChat(){
+    return `<div class="sa-card"><div style="display:flex;align-items:center;gap:10px"><button class="sa-lnk" type="button" data-nav="prof">‹ Профиль</button><button class="btn sm" type="button" id="paChatClr" style="margin-left:auto">Очистить</button></div>`
+      + `<h2 class="sa-vh" style="margin-top:8px">Заказы списком</h2><div style="color:#5d6984;font-size:14.5px">Вставьте данные получателей — можно сразу несколько. Чего не хватит — ассистент спросит.</div>`
+      + `<div class="chat" id="paChatLog"></div><div class="chat-in"><textarea id="paChatIn" rows="2" placeholder="ФИО, телефон, курьер или почта, город, адрес"></textarea><button class="btn pri" type="button" id="paChatGo" aria-label="Отправить">➤</button></div></div>`;
+  }
+
+  // ── обработчики ──
+  function bind(app){
+    app.onclick = async e => {
+      const t = e.target.closest('button,[data-oid],[data-bko],a'); if (!t || !app.contains(t)) return;
+      const d = t.dataset;
+      if (d.nav) { if (sa.view === 'home') readForm(); sa.view = d.nav; sa.err = ''; if (d.nav === 'fin' && !sa.fin && !QR()) finLoad(); saPaint(); window.scrollTo(0, 0); if (d.nav !== 'home' && sa.ords === null) saLoadHome(); return; }
+      if (d.copy) { try { await navigator.clipboard.writeText(d.copy); toast('Скопировано: ' + d.copy); } catch(er) { toast(d.copy); } return; }
+      if (d.wb) { waybill(d.wb); return; }
+      if (d.edit) { startEdit(d.edit); return; }
+      if (d.oid) { sa.openId = sa.openId === d.oid ? '' : d.oid; saPaint(); return; }
+      if (d.dv) { readForm(); sa.draft.delivery = d.dv; saPaint(); if (d.dv === 'post') kpFill('addr').then(ch => { if (ch) saPaint(); }); return; }
+      if (d.sz) { readForm(); sa.draft.size = d.sz; saPaint(); return; }
+      if (d.payer) { readForm(); sa.draft.payer = d.payer; saPaint(); return; }
+      if (d.pay) { readForm(); sa.draft.pay = d.pay; saPaint(); return; }
+      if (d.psub) { sa.psub = d.psub; saPaint(); return; }
+      if (d.of != null && 'of' in d) { sa.ofilt = d.of; saPaint(); return; }
+      if (d.mon) { sa.finMonth = shiftMonth(sa.finMonth || curMonth(), +d.mon); if (sa.finMonth > curMonth()) sa.finMonth = curMonth(); finLoad(); return; }
+      if (d.bmode) { if (sa.view === 'home') { if (sa.bulk) readBulk(); else readForm(); } sa.bulk = d.bmode === 'list'; sa.err = ''; saPaint(); return; }
+      if (d.bdef) { readBulk(); const B = bkState(), [kk, vv] = d.bdef.split(':'); B.def[kk] = vv;
+        if (B.rows) for (const r of B.rows) { if (kk === 'delivery' && r._autoDv) r.delivery = vv; if (kk === 'size' && r._autoSz) r.size = vv; }
+        saPaint(); if (kk === 'delivery' && vv === 'post' && B.rows) { for (const r of B.rows) await bkIndex(r); saPaint(); } return; }
+      if (d.bko != null && 'bko' in d) { readBulk(); const B = bkState(); B.open = B.open === +d.bko ? -1 : +d.bko; saPaint(); return; }
+      if (d.bkdv) { readBulk(); const B = bkState(), r = B.rows[B.open]; if (r) { r.delivery = d.bkdv; r._autoDv = false; await bkIndex(r); } saPaint(); return; }
+      if (d.bksz) { readBulk(); const B = bkState(), r = B.rows[B.open]; if (r) { r.size = d.bksz; r._autoSz = false; } saPaint(); return; }
+      if (d.bkdel != null && 'bkdel' in d) { const B = bkState(); B.rows.splice(+d.bkdel, 1); B.open = -1; if (!B.rows.length) B.rows = null; saPaint(); return; }
+      const a = d.sa;
+      if (a === 'bparse') return bkParse();
+      if (a === 'bcreate') return bkCreate(false);
+      if (a === 'bkclose') { readBulk(); const B = bkState(), r = B.rows[B.open]; if (r) await bkIndex(r); B.open = -1; saPaint(); return; }
+      if (a === 'bedit') { readBulk(); const B = bkState(); if (B.rows && B.rows.length && !confirm('Вернуться к тексту? Правки в строках пропадут.')) return; B.rows = null; B.open = -1; saPaint(); return; }
+      if (a === 'call') return callCourier();
+      if (a === 'paste') return doParse();
+      if (a === 'save') return doSave(false);
+      if (a === 'new') { sa.saved = null; sa.editId = null; sa.draft = blankDraft(); sa.err = ''; saPaint(); const f = document.getElementById('saForm'); if (f) f.scrollIntoView({behavior:'smooth'}); return; }
+      if (a === 'canceledit') { sa.editId = null; sa.draft = blankDraft(); sa.err = ''; saPaint(); return; }
+      if (a === 'pkedit') { sa.pkEdit = !sa.pkEdit; readForm(); saPaint(); return; }
+      if (a === 'pksave') return pkSave();
+      if (a === 'find') { sa.view = 'parcels'; sa.psub = 'orders'; saPaint(); const q = document.getElementById('saOq'); if (q) q.focus(); return; }
+      if (a === 'bell') { sa.view = 'parcels'; sa.psub = 'orders'; sa.ofilt = 'bad'; saPaint(); return; }
+      if (a === 'prof') { sa.view = 'prof'; saPaint(); return; }
+      if (a === 'appbarx') { localStorage.setItem('jyAppBarHid', String(Date.now())); const x = document.querySelector('.sa-appbar'); if (x) x.remove(); return; }
+      if (a === 'recheck') return paLoad();
+      if (a === 'verify') return saVerify();
+      if (a === 'unlock') return doUnlock();
+      if (a === 'logout') { if (confirm('Выйти из кабинета магазина?')) paLogout(); return; }
+    };
+    const oq = document.getElementById('saOq');
+    if (oq) oq.oninput = () => { sa.oq = oq.value; clearTimeout(oq._t); oq._t = setTimeout(() => { const pos = oq.selectionStart; saPaint(); const n = document.getElementById('saOq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch(e) {} } }, 250); };
+    const un = document.getElementById('saUnPw');
+    if (un) un.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); doUnlock(); } });
+    const ph = document.getElementById('saF_phone');
+    if (ph) ph.addEventListener('blur', () => { if (ph10(ph.value).length === 10) ph.value = phTxt(ph.value); });
+    app.querySelectorAll('#saForm [data-fk]').forEach(el => el.addEventListener('change', () => { readForm(); const ck = el.closest('.sa-fr').querySelector('.sa-ck'); const on = !!String(el.value).trim(); ck.classList.toggle('on', on); ck.innerHTML = on ? I.check : ''; }));
+    app.querySelectorAll('#saForm [data-fk="index"],#saForm [data-fk="address"],#saForm [data-fk="city"]').forEach(el => el.addEventListener('change', async () => {
+      readForm(); const k = el.dataset.fk;
+      if (k === 'index' && sa.draft.index.replace(/\D/g, '') !== sa.kpAuto) sa.kpAuto = '';
+      if (await kpFill(k === 'index' ? 'index' : 'addr')) saPaint();
+    }));
+    app.querySelectorAll('#saForm [data-kpidx]').forEach(b => b.addEventListener('click', () => {
+      readForm(); sa.draft.index = b.dataset.kpidx; sa.kpAuto = ''; kpFill('index').then(() => saPaint());
+    }));
+    const pk = document.getElementById('saPkList'); if (pk) paMyInto(pk);
+    if (sa.view === 'chat') {
+      paChatLoad(); paChatPaint();
+      document.getElementById('paChatGo').onclick = async () => { await paChatSend(); saLoadHome(); };
+      const ci = document.getElementById('paChatIn');
+      ci.addEventListener('input', () => { ci.style.height = 'auto'; ci.style.height = Math.min(160, ci.scrollHeight) + 'px'; });
+      document.getElementById('paChatClr').onclick = () => { if (paChatBusy) return; paChat = []; paChatSave(); paChatPaint(); };
+    }
+  }
+})();
+})();
+</script>
+</body>
+</html>
