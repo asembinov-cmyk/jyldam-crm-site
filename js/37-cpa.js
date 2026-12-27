@@ -754,10 +754,11 @@ async function inbDialClose(o){
    клиент, телефон, адрес, индекс и тип доставки копируются из базы, поэтому номер показывать не нужно — он остаётся
    скрытым. Новый заказ числится за партнёром (source и inbound_partner_id его прямого подключения), в KET не уходит.
    external_id — D<наш ID>-<номер досылки>; ИП, трек и дату доставки ставят как любому новому заказу.
-   Партнёры — только из списка: у остальных статусы уходят в их системы по номеру заказа, а досылки там нет. */
-const INB_DOSYL_STAFF=['99906877'];   // Advertex
+   27.12.2026 (слово владельца: «сделай всем партнёрам»): список партнёров убран, кнопка есть в заказе любого
+   партнёра. Проверено: связки с системами партнёров (amoCRM, LeadVertex) берут только заказы с чисто цифровым
+   номером партнёра, а у досылки он «<номер>-D<n>» — туда о ней ничего не уходит; в KET она тоже не уходит. */
 function inbDosylStaff(o){return String((o&&(o.sid||String(o.source||'').replace(/^api-/,'')))||'').trim();}
-function inbDosylCan(o){return !!(o&&o.id)&&(isAdmin()||can('ket_orders','create'))&&INB_DOSYL_STAFF.includes(inbDosylStaff(o));}
+function inbDosylCan(o){return !!(o&&o.id)&&(isAdmin()||can('ket_orders','create'))&&/^\d+$/.test(inbDosylStaff(o));}
 async function inbDosylModal(o,closeCard){
   const staff=inbDosylStaff(o);
   const [ro,rp,ri]=await Promise.all([
@@ -765,7 +766,7 @@ async function inbDosylModal(o,closeCard){
     sb.from('inbound_partners').select('id,partner_name,source_code,warehouse_partner_id').eq('staff_no',staff).eq('is_active',true).maybeSingle(),
     sb.from('inbound_order_items').select('ket_sku,product_id,qty').eq('inbound_order_id',o.id)]);
   const src=ro.data,partner=rp.data;
-  if(ro.error||rp.error||ri.error||!src||!partner){toast('Не удалось открыть досылку: '+dbErrText(ro.error||rp.error||ri.error||{message:'партнёр не найден'}));return;}
+  if(ro.error||rp.error||ri.error||!src||!partner){toast('Не удалось открыть досылку: '+dbErrText(ro.error||rp.error||ri.error||{message:'у партнёра этого заказа нет своей карточки подключения — досылку заведёт администратор'}));return;}
   const rw=await sb.from('products').select('id,name,ket_sku').eq('partner_id',partner.warehouse_partner_id).order('name');
   if(rw.error){toast('Не удалось загрузить товары: '+dbErrText(rw.error));return;}
   const prods=(rw.data||[]).filter(p=>productKetSkuList(p).length);
