@@ -171,7 +171,19 @@ function oaGoodsEnsure(rows){
   Promise.all(parts.map(ids=>sb.rpc('orders_goods',{p_ids:ids}).then(({data,error})=>{if(error)throw error;
       ids.forEach(id=>oaGoods.set(id,(data&&data[id])||''));})))
     .catch(e=>{console.warn('orders_goods',e&&e.message);need.forEach(id=>{if(!oaGoods.has(id))oaGoods.set(id,'');});})
-    .finally(()=>{oaGoodsBusy=false;if(S.tab==='orders_all')renderOrdersAll();});
+    .finally(()=>{oaGoodsBusy=false;if(S.tab!=='orders_all')return;
+      /* (28.12.2026, жалоба «страница зависает», страница на 1000–2000 заказов) Раньше здесь таблица
+         перерисовывалась ЦЕЛИКОМ — второй раз подряд сразу после первой отрисовки. Теперь товар
+         дописывается в свои ячейки. Пока шёл запрос, страницу могли сменить — её заказы дочитываем. */
+      oaGoodsPaint();const d=oaData&&oaData.key===oaKey()?oaData:null;if(d&&d.rows)oaGoodsEnsure(d.rows);});
+}
+function oaGoodsPaint(){
+  const d=oaData&&oaData.key===oaKey()?oaData:null;if(!d||!d.rows)return;
+  const by=new Map(d.rows.map(r=>[String(r.id),r]));
+  document.querySelectorAll('#oaTable tr.oa-row').forEach(tr=>{
+    const r=by.get(tr.dataset.oaid),td=r&&tr.querySelector('td[data-label="Товар"]');if(!td)return;
+    const g=oaGoodsText(r);if(g===null)return;
+    td.title=g;td.innerHTML=g?`<span class="inb-addr">${esc(g)}</span>`:'<span class="oa-na">—</span>';});
 }
 function oaGoodsText(r){
   let g=oaGoods.get(r.id);
@@ -446,9 +458,13 @@ async function oaSelectAllFilter(total){
   toast('Отмечено заказов: '+oaSel.size);
   if(S.tab==='orders_all')renderOrdersAll();
 }
+function oaActLabel(){const n=oaSel.size;return n?`⚙ Действие (${n.toLocaleString('ru-RU')}) ▾`:'⚙ Действие ▾';}
+function oaSelInfoHtml(d,shown){
+  return `${oaSel.size?`Отмечено: <b>${oaSel.size.toLocaleString('ru-RU')}</b> <button type="button" class="oa-link" id="oaSelNone">снять</button>`:''}${d&&d.rows&&shown>d.rows.length&&oaSel.size<shown?` <button type="button" class="oa-link" id="oaSelAllF">отметить все ${shown.toLocaleString('ru-RU')} по фильтру</button>`:''}`;
+}
 function oaActHtml(){
   const n=oaSel.size,edit=oaCanEditSec('cpa')||oaCanEditSec('jy');
-  return `<span class="act-wrap"><button type="button" class="filters-btn${n?' is-armed':''}" id="oaActBtn" title="Выгрузка и действия с отмеченными заказами">${n?`⚙ Действие (${n.toLocaleString('ru-RU')}) ▾`:'⚙ Действие ▾'}</button>
+  return `<span class="act-wrap"><button type="button" class="filters-btn${n?' is-armed':''}" id="oaActBtn" title="Выгрузка и действия с отмеченными заказами">${oaActLabel()}</button>
     <span class="act-menu" id="oaActMenu" style="display:none">
       <button type="button" class="act-item" id="oaActExport">⬇ Выгрузить Excel</button>
       <span class="act-note">Выгрузка — по отмеченным заказам, а без отметок — по всему отбору (до 10 000 заказов).</span>
@@ -751,7 +767,7 @@ function renderOrdersAll(){
     <div class="orders-pager op-top inb-pager-top oa-pgbar">
       <button class="op-btn" id="oaRefreshP" title="Подтянуть свежие данные">🔄</button>
       <div class="op-info">${d?(shown?`Показаны <b>${((oaPage-1)*oaPer+1).toLocaleString('ru-RU')}–${Math.min(oaPage*oaPer,shown).toLocaleString('ru-RU')}</b> из <b>${shown.toLocaleString('ru-RU')}</b>`:'Заказов нет'):'Загружаем…'}</div>
-      <span class="oa-selinfo">${oaSel.size?`Отмечено: <b>${oaSel.size.toLocaleString('ru-RU')}</b> <button type="button" class="oa-link" id="oaSelNone">снять</button>`:''}${d&&d.rows&&shown>d.rows.length&&oaSel.size<shown?` <button type="button" class="oa-link" id="oaSelAllF">отметить все ${shown.toLocaleString('ru-RU')} по фильтру</button>`:''}</span>
+      <span class="oa-selinfo" id="oaSelInfo">${oaSelInfoHtml(d,shown)}</span>
       <div class="op-perpage"><span>На странице:</span><div class="op-pp-wrap">
         <button class="op-btn op-pp-btn" id="oaPerBtn" type="button">${oaPer} ▾</button>
         <div class="op-pp-menu" id="oaPerMenu" style="display:none">${OA_PER.map(n=>`<button type="button" class="op-pp-item ${n===oaPer?'active':''}" data-oapp="${n}">${n}</button>`).join('')}</div>
@@ -892,11 +908,23 @@ function renderOrdersAll(){
   oaActBind();
   if(typeof kpsLoad==='function'){kpsLoad('orders',$('main'));kpsLoad('cpa',$('main'));}   // «Статус оплаты Pay» — js/32
   const rowById=id=>((d&&d.rows)||[]).find(r=>r.id===id);
+  /* ОТМЕТКИ РИСУЮТСЯ НА МЕСТЕ (28.12.2026, жалоба «страница зависает»). Каждая галочка перерисовывала всю
+     таблицу; на странице в 1000–2000 заказов это секунды на слабом компьютере, а отмечают десятками. Теперь
+     меняются только сами строки, счётчик «Отмечено» и подпись кнопки «Действие». */
+  const selBind=()=>{
+    if($('oaSelNone'))$('oaSelNone').onclick=()=>{oaSel.clear();selPaint();};
+    if($('oaSelAllF'))$('oaSelAllF').onclick=()=>oaSelectAllFilter(shown);};
+  const selPaint=()=>{
+    document.querySelectorAll('#oaTable tr.oa-row').forEach(tr=>{const on=oaSel.has(tr.dataset.oaid);
+      if(tr.classList.contains('is-sel')!==on)tr.classList.toggle('is-sel',on);
+      const c=tr.querySelector('[data-oack]');if(c&&c.checked!==on)c.checked=on;});
+    const all=$('oaCkAll');if(all)all.checked=!!(d&&d.rows&&d.rows.length&&d.rows.every(r=>oaSel.has(r.id)));
+    const si=$('oaSelInfo');if(si){si.innerHTML=oaSelInfoHtml(d,shown);selBind();}
+    const ab=$('oaActBtn');if(ab){ab.textContent=oaActLabel();ab.classList.toggle('is-armed',!!oaSel.size);}};
   document.querySelectorAll('[data-oack]').forEach(cb=>cb.onchange=()=>{const r=rowById(cb.dataset.oack);
-    if(cb.checked&&r)oaSel.set(r.id,r);else oaSel.delete(cb.dataset.oack);renderOrdersAll();});
-  if($('oaCkAll'))$('oaCkAll').onchange=e=>{((d&&d.rows)||[]).forEach(r=>{if(e.target.checked)oaSel.set(r.id,r);else oaSel.delete(r.id);});renderOrdersAll();};
-  if($('oaSelNone'))$('oaSelNone').onclick=()=>{oaSel.clear();renderOrdersAll();};
-  if($('oaSelAllF'))$('oaSelAllF').onclick=()=>oaSelectAllFilter(shown);
+    if(cb.checked&&r)oaSel.set(r.id,r);else oaSel.delete(cb.dataset.oack);selPaint();});
+  if($('oaCkAll'))$('oaCkAll').onchange=e=>{((d&&d.rows)||[]).forEach(r=>{if(e.target.checked)oaSel.set(r.id,r);else oaSel.delete(r.id);});selPaint();};
+  selBind();
   document.querySelectorAll('.oa-ed').forEach(sp=>sp.onclick=ev=>{ev.stopPropagation();if(sp.dataset.oasum)oaSumOpen(sp);else oaEdOpen(sp);});
   // двойной щелчок по строке — карточка заказа (на телефоне двойное касание)
   const skip='button,a,select,input,.oa-ed,.oa-ck';

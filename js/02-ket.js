@@ -1235,6 +1235,7 @@ async function rtReconcile(){
 
 /* Перерисовка с сохранением прокрутки — только если человек сейчас не работает. */
 function rtRedraw(){
+  if(rtTabOwnData()){_rtRedrawPending=false;try{buildNav({skipTabFix:true});}catch(e){}return;}
   // (25.12.2026) человек занят — не теряем перерисовку, а откладываем: её выполнит rtWatchTick, когда он освободится
   if(!canAutoRefresh()){_rtRedrawPending=true;return;}
   _rtRedrawPending=false;
@@ -1552,10 +1553,18 @@ function scheduleRtRender(table){
   if(_rtTimer)clearTimeout(_rtTimer);
   _rtTimer=setTimeout(()=>{
     _rtTimer=null;
+    if(rtTabOwnData()){try{buildNav({skipTabFix:true});}catch(e){}return;}
     if(!canAutoRefresh()){_rtRedrawPending=true;return;} // пользователь занят — не мешаем, обновим позже (rtWatchTick)
     try{render();buildNav({skipTabFix:true});}catch(e){}
   },400);
 }
+/* ЭКРАН СО СВОИМИ ДАННЫМИ (28.12.2026, жалоба «страница зависает»). «Все заказы» рисуются из ответа своего
+   запроса (oaData, js/48), а не из заказов в памяти: событие об изменении заказа на этом экране ничего не
+   меняет. Но перерисовка шла — вся таблица заново на каждую пачку изменений (одна только сверка с Казпочтой
+   правит 120 заказов каждые две минуты), а на странице в 1000–2000 строк это секунды на слабом компьютере.
+   С 26.12, когда мгновенное обновление починили, события снова приходят — тогда и начало зависать.
+   Свежие данные на этом экране — кнопкой «Обновить». Счётчики в меню обновляются как раньше. */
+function rtTabOwnData(){return S.tab==='orders_all';}
 // можно ли сейчас обновлять — НЕ обновляем, если пользователь работает
 let _lastScrollAt=0;
 window.addEventListener('scroll',()=>{_lastScrollAt=Date.now();},{passive:true});
@@ -1647,7 +1656,7 @@ async function autoRefreshTick(){
     // 2. Справочники текущего экрана — мелкие таблицы, их перезагрузка дешёвая.
     const sx=window.scrollX, sy=window.scrollY;
     await refreshForTab(S.tab);
-    if(canAutoRefresh()){
+    if(canAutoRefresh()&&!rtTabOwnData()){
       render();
       requestAnimationFrame(()=>{try{window.scrollTo(sx,sy);}catch(e){}});
     }
