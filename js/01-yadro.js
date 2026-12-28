@@ -2209,6 +2209,10 @@ function actMenuPlace(btn,menu){
     }
   }
   if(!cols){menu.style.maxHeight=room+'px';menu.style.overflowY='auto';}
+  /* колесо над меню, которому нечего прокручивать, не должно листать страницу: прокрутка страницы закрывает меню,
+     а люди по привычке крутят колесо внутри него (раньше оно прокручивалось само) */
+  if(!menu.dataset.wheelGuard){menu.dataset.wheelGuard='1';
+    menu.addEventListener('wheel',e=>{if(menu.scrollHeight<=menu.clientHeight+1)e.preventDefault();},{passive:false});}
   menu.style.left=left+'px';menu.style.top=top+'px';
   menu.scrollTop=0;
 }
