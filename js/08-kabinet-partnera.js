@@ -511,6 +511,64 @@ function defaultCourierDeliveryId(){const d=(S.delivery||[]).find(x=>/курье
 function defaultMailDeliveryId(){const d=(S.delivery||[]).find(x=>!/курьер/i.test(x.name||''));return d?d.id:null;}
 
 function courierCitiesSorted(){return (S.courier_cities||[]).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'','ru'));}
+/* ГОРОД ПОЛУЧЕНИЯ У КУРЬЕРСКОГО ЗАКАЗА (28.12.2026, жалоба офиса: «город получения не заполняется, заказ не берётся
+   при массовой постановке на доставку»). Получателя магазин вписывает одним текстом, и города как поля у заказа
+   не было — адрес сохранялся, город оставался пустым. Теперь под типом доставки список городов: он сам
+   выставляется по тексту (pcCityFromText), магазин может поправить, без города курьерский заказ не сохраняется.
+   То же правило разбора текста — в функции partner-cabinet (на случай страницы старой версии). */
+const PC_KZ={'қ':'к','ғ':'г','ә':'а','ө':'о','ұ':'у','ү':'у','ң':'н','һ':'х','і':'и','ё':'е'};
+function pcNorm(s){return String(s==null?'':s).toLowerCase().replace(/[қғәөұүңһіё]/g,c=>PC_KZ[c]||c).replace(/[^a-zа-я0-9]+/g,' ').trim();}
+const PC_CITY_ALIAS={'нур султан':'астана','нурсултан':'астана','алма ата':'алматы','орал':'уральск','оскемен':'усть каменогорск',
+  'устькаменогорск':'усть каменогорск','алмата':'алматы','капчагай':'конаев','капшагай':'конаев','семипалатинск':'семей','туркистан':'туркестан','актюбинск':'актобе'};
+const PC_STREET=new Set(['ул','улица','мкр','мкрн','микрорайон','пр','просп','проспект','пер','переулок','кош','коше','кошеси','жм','жк','бульвар','шоссе','трасса','пл','площадь','рынок','базар','тц','трц','гостиница','отель']);
+function pcOpenCities(){return courierCitiesSorted().filter(c=>!c.no_orders);}
+// город из текста: только когда назван РОВНО ОДИН курьерский город; название в составе улицы («ул. Сатпаева»,
+// «мкр Аксай-4», «пр. Астана 5») городом не считается
+function pcCityFromText(text){
+  const w=pcNorm(text).split(' ').filter(Boolean);if(!w.length)return '';
+  const cities=pcOpenCities(),found=new Set();
+  const hit=key=>{
+    const k=key.split(' '),last=k[k.length-1],vowel=/[аеиоуыэюяй]$/.test(last);
+    const tail=vowel?new RegExp('^'+last.slice(0,-1)+'[а-я]{0,2}$'):new RegExp('^'+last+'е?$');
+    for(let i=0;i+k.length<=w.length;i++){
+      let ok=true;for(let j=0;j<k.length-1&&ok;j++)ok=w[i+j]===k[j];
+      if(!ok||!tail.test(w[i+k.length-1]))continue;
+      if(i>0&&PC_STREET.has(w[i-1]))continue;
+      const next=w[i+k.length]||'';
+      if(/^\d/.test(next)&&!/^\d{6}$/.test(next))continue;
+      return true;
+    }
+    return false;
+  };
+  cities.forEach(c=>{const key=pcNorm(c.name);if(key&&hit(key))found.add(String(c.id));});
+  Object.keys(PC_CITY_ALIAS).forEach(a=>{if(!hit(a))return;const c=cities.find(x=>pcNorm(x.name)===PC_CITY_ALIAS[a]);if(c)found.add(String(c.id));});
+  return found.size===1?[...found][0]:'';
+}
+// список городов следует за текстом, пока магазин не выбрал город сам
+function pcCityAuto(oid){
+  const sel=$('city_'+oid),ta=$('cmt_'+oid);if(!sel||!ta||sel.dataset.manual==='1')return;
+  const g=pcCityFromText(ta.value);if(g)sel.value=g;
+}
+function pcCityBind(root){
+  if(!root)return;
+  root.querySelectorAll('select[data-citysel]').forEach(sel=>{
+    const oid=sel.dataset.citysel,ta=$('cmt_'+oid);
+    sel.onchange=()=>{sel.dataset.manual=sel.value?'1':'';sel.style.borderColor='';};
+    if(ta)ta.addEventListener('input',()=>pcCityAuto(oid));
+    pcCityAuto(oid);
+  });
+}
+// курьерский заказ без города не сохраняем: возвращает true, если всё выбрано
+function pcCityCheck(orders){
+  for(const o of orders){
+    const mail=!!(($('mail_'+o.id)||{}).checked),sel=$('city_'+o.id);
+    if(mail||!sel||sel.disabled||sel.value)continue;
+    alert('Заказ #'+o.code+': выберите город доставки. Если нужного города в списке нет — отметьте «Почтовая доставка».');
+    sel.style.borderColor='var(--rust)';try{sel.scrollIntoView({block:'center'});sel.focus();}catch(e){}
+    return false;
+  }
+  return true;
+}
 function partnerOrderFieldsHtml(o,i){
   // почтовый, если у заказа выбран не-курьерский тип доставки
   const isMail=o.delivery_id?!isCourierDelivery(o.delivery_id):false;
@@ -532,6 +590,11 @@ function partnerOrderFieldsHtml(o,i){
       <div class="pfill-cour-h">🚚 Курьерская доставка по городам:</div>
       <div class="pfill-cour-list">${courierCitiesSorted().map(c=>esc(c.name)).join(' · ')||'список городов пуст'}</div>
       <div class="pfill-cour-note">В эти города мы доставляем курьерской службой. Остальные направления — отметьте «Почтовая доставка».</div>
+      <label class="pfill-l" for="city_${o.id}">Город доставки</label>
+      <select id="city_${o.id}" class="pfill-area pfill-city" data-citysel="${o.id}" ${o.courier_city_id?'data-manual="1"':''}>
+        <option value="">— выберите город —</option>
+        ${courierCitiesSorted().filter(c=>!c.no_orders||c.id===o.courier_city_id).map(c=>`<option value="${c.id}" ${c.id===o.courier_city_id?'selected':''}>${esc(c.name)}</option>`).join('')}
+      </select>
     </div>
     <label class="pfill-l">Комментарий</label>
     <textarea id="cmt_${o.id}" class="pfill-area" placeholder="Укажите: ФИО · Город · Адрес · Номер телефона" rows="5">${esc(o.comment||'')}</textarea>
@@ -599,6 +662,7 @@ function partnerCollectFields(o){
   const parsed=parsePartnerComment(comment);
   return {
     delivery_id:delivery_id,
+    courier_city_id:isMail?'':((($('city_'+o.id)||{}).value)||''),
     track:(($('trk_'+o.id)||{}).value||'').trim(),
     comment:comment,
     client:parsed.client||o.client||'',
@@ -636,6 +700,7 @@ function partnerFillOrders(partner,orders){
     wrap.querySelectorAll('[data-printlbl]').forEach(b=>{
       b.onclick=()=>printPartnerOrderLabel(orders.find(x=>x.id===b.dataset.printlbl),partner);
     });
+    pcCityBind(wrap);
     const rb=$('reloadDirs');
     if(rb)rb.onclick=async()=>{rb.textContent='Загрузка…';rb.disabled=true;await loadPartnerDirs();renderCards();};
   };
@@ -643,6 +708,7 @@ function partnerFillOrders(partner,orders){
   $('scanCancel').onclick=stopScan;
   $('pfillBack').onclick=()=>renderPartnerCabinet(partner);
   $('pfillDone').onclick=async()=>{
+    if(!pcCityCheck(orders))return;
     const btn=$('pfillDone');btn.disabled=true;btn.textContent='Сохраняем…';
     try{
       for(const o of orders){
@@ -691,10 +757,12 @@ function partnerEditOrder(partner,orderId){
     $('pfill').querySelectorAll('[data-scan]').forEach(b=>{
       b.onclick=()=>startScan(code=>{const inp=$('trk_'+b.dataset.scan);if(inp)inp.value=code;});
     });
+    pcCityBind($('pfill'));
   }
   if($('scanCancel'))$('scanCancel').onclick=stopScan;
   $('peditBack').onclick=()=>renderPartnerCabinet(partner);
   if($('peditSave'))$('peditSave').onclick=async()=>{
+    if(!pcCityCheck([o]))return;
     const btn=$('peditSave');btn.disabled=true;btn.textContent='Сохраняем…';
     try{
       const upd=partnerCollectFields(o);
