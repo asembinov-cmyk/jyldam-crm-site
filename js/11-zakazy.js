@@ -4188,9 +4188,14 @@ function drawOrders(){
     el.insertAdjacentHTML('beforeend',`<div class="list-count">Показано ${rows.length} из ${allRows.length}</div>`);
   }else{
     renderOrdersPager(allRows.length,totalPages,startIdx,rows.length);
+    // перерисовка не возвращает таблицу к первому столбцу (28.12.2026); в другом разделе столбцы свои — там с начала
+    {const sc=el.querySelector('.table-scroll'),k=S.tab+'|'+ordersMode;
+     if(ordersHsKey!==k){ordersHsKey=k;ordersHsX=0;}
+     if(sc&&ordersHsX)sc.scrollLeft=ordersHsX;}
     ordersPinHScroll();
   }
 }
+let ordersHsKey='',ordersHsX=0;   // положение таблицы вбок и раздел, к которому оно относится
 /* Нижняя полоса прокрутки грида закреплена у края экрана. У таблицы она рисуется
    после последней строки, и на странице из десятков заказов её не видно, пока не
    долистаешь до конца. Полоса повторяет горизонтальную прокрутку таблицы и стоит
@@ -4264,7 +4269,7 @@ function ordersPinHScroll(){
     thumb.addEventListener('pointerup',up);
   });
   bar.addEventListener('pointerdown',e=>{if(e.target===thumb)return;jump(e.clientX);});
-  sc.addEventListener('scroll',()=>ordersSyncHScroll(),{passive:true});
+  sc.addEventListener('scroll',()=>{if(sc.isConnected)ordersHsX=sc.scrollLeft;ordersSyncHScroll();},{passive:true});
   if(window.ResizeObserver){
     ordersHScrollRO=new ResizeObserver(()=>ordersSyncHScroll());
     ordersHScrollRO.observe(sc);

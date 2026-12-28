@@ -1450,7 +1450,10 @@ function applyRealtime(table,payload){
       if(i>=0){
         /* (12.12.2026) Fullfilment: если в строке не изменилось ничего из того, что видно на экране
            (синхронизация с KET и приём заказов переписывают служебные поля), список не перерисовываем. */
-        const same=key==='inbound_orders'&&rtInbSame(arr[i],row);
+        /* (28.12.2026) То же для обычных заказов: сверка с Казпочтой переписывает одну отметку «проверен в…» у 120
+           заказов каждые две минуты, а экран от каждой такой правки рисовался заново — таблица возвращалась к
+           первому столбцу, выделение мышью слетало. Данные в памяти обновляем, экран не трогаем. */
+        const same=(key==='inbound_orders'&&rtInbSame(arr[i],row))||(key==='orders'&&rtInbSame(arr[i],row,RT_ORD_QUIET));
         Object.assign(arr[i],row);
         if(same)return;
         // изменился один заказ — перерисовываем одну его строку, а не весь список (inbRtRowPatch, js/15)
@@ -1513,10 +1516,12 @@ function notifyNewPickup(p){
 /* Изменилось ли в заказе Fullfilment что-то, кроме служебных полей (их на экране нет). Сравниваем только
    поля, пришедшие в событии; при любом сомнении отвечаем «изменилось» — тогда список перерисуется, как раньше. */
 const RT_INB_QUIET={updated_at:1,raw:1,ket_price_last:1,ket_total_last:1,ket_dd_last:1,ket_cur_last:1,ket_chk_last:1,ket_ctl_last:1,ket_send_last:1,ket_sender_last:1,ket_admin:1,ket_operator:1,ket_courier:1,sum_before_zero:1};
-function rtInbSame(old,row){
+const RT_ORD_QUIET={updated_at:1,kz_checked_at:1,ket_synced_at:1,ket_tried_at:1,ket_try_count:1,ket_cur_last:1,ket_dd_last:1,ket_chk_last:1,ket_ctl_last:1,ket_sender_last:1,ket_total_last:1};
+function rtInbSame(old,row,quiet){
   try{
+    const q=quiet||RT_INB_QUIET;
     for(const k in row){
-      if(RT_INB_QUIET[k])continue;
+      if(q[k])continue;
       const a=old[k],b=row[k];
       if(a===b||(a==null&&b==null))continue;
       if(a!=null&&b!=null&&typeof a==='object'&&typeof b==='object'){if(JSON.stringify(a)===JSON.stringify(b))continue;return false;}
@@ -1551,13 +1556,21 @@ function scheduleRtRender(table){
     return;
   }
   if(_rtTimer)clearTimeout(_rtTimer);
-  _rtTimer=setTimeout(()=>{
+  const run=()=>{
     _rtTimer=null;
     if(rtTabOwnData()){try{buildNav({skipTabFix:true});}catch(e){}return;}
+    /* (28.12.2026) Не чаще раза в RT_RENDER_GAP. В рабочий день заказы меняются примерно раз в секунду (статусы
+       ставят курьеры, операторы, роботы), и экран рисовался заново почти непрерывно — «СРМ будто медленно
+       работает». Чужая правка появится на экране на пару секунд позже; свои действия рисуются сразу, как раньше. */
+    const wait=RT_RENDER_GAP-(Date.now()-_rtRenderAt);
+    if(wait>0){_rtTimer=setTimeout(run,wait);return;}
     if(!canAutoRefresh()){_rtRedrawPending=true;return;} // пользователь занят — не мешаем, обновим позже (rtWatchTick)
+    _rtRenderAt=Date.now();
     try{render();buildNav({skipTabFix:true});}catch(e){}
-  },400);
+  };
+  _rtTimer=setTimeout(run,400);
 }
+const RT_RENDER_GAP=3000;let _rtRenderAt=0;
 /* ЭКРАН СО СВОИМИ ДАННЫМИ (28.12.2026, жалоба «страница зависает»). «Все заказы» рисуются из ответа своего
    запроса (oaData, js/48), а не из заказов в памяти: событие об изменении заказа на этом экране ничего не
    меняет. Но перерисовка шла — вся таблица заново на каждую пачку изменений (одна только сверка с Казпочтой
@@ -1568,6 +1581,28 @@ function rtTabOwnData(){return S.tab==='orders_all';}
 // можно ли сейчас обновлять — НЕ обновляем, если пользователь работает
 let _lastScrollAt=0;
 window.addEventListener('scroll',()=>{_lastScrollAt=Date.now();},{passive:true});
+/* (28.12.2026, жалоба: «пытаюсь направо — откидывает налево», «выделяю строку — копируется вся страница»).
+   Событие scroll у окна не видит прокрутку ВНУТРИ таблицы (вбок): человек листал грид, а экран считался
+   свободным и перерисовывался — таблица возвращалась к первому столбцу. Выделение мышью перерисовка тоже
+   ломала: узел, с которого начали выделять, исчезал, и браузер дотягивал выделение от начала страницы.
+   Теперь «занят» — ещё и когда: крутят колесо или ведут пальцем (где бы ни было), зажата кнопка мыши
+   (тянут выделение или полосу прокрутки), на странице есть выделенный текст (ещё не скопировали).
+   Сторожа от залипания: зажатая кнопка и выделение держат экран не дольше минуты. */
+let _ptrDownAt=0,_selAt=0;
+const RT_HOLD_MS=60000;
+window.addEventListener('wheel',()=>{_lastScrollAt=Date.now();},{passive:true,capture:true});
+window.addEventListener('touchmove',()=>{_lastScrollAt=Date.now();},{passive:true,capture:true});
+window.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;_ptrDownAt=Date.now();},{passive:true,capture:true});
+for(const ev of ['pointerup','pointercancel','dragend'])window.addEventListener(ev,()=>{_ptrDownAt=0;},{passive:true,capture:true});
+window.addEventListener('blur',e=>{if(e.target===window)_ptrDownAt=0;});   // ушли в другое окно; blur полей ввода сюда не считаем
+window.addEventListener('pointermove',e=>{if(_ptrDownAt&&e.pointerType==='mouse'&&!e.buttons)_ptrDownAt=0;},{passive:true,capture:true});
+document.addEventListener('selectionchange',()=>{_selAt=Date.now();},{passive:true});
+function rtHandsBusy(){
+  const now=Date.now();
+  if(_ptrDownAt&&now-_ptrDownAt<RT_HOLD_MS)return true;
+  try{const s=window.getSelection();if(s&&s.rangeCount&&!s.isCollapsed&&now-_selAt<RT_HOLD_MS)return true;}catch(e){}
+  return false;
+}
 function canAutoRefresh(){
   // открыта любая модалка/карточка — не трогаем (чтобы не сбросить ввод)
   if(document.querySelector('.overlay'))return false;
@@ -1583,6 +1618,8 @@ function canAutoRefresh(){
   if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;
   // пользователь активно листает (скроллил менее 3 сек назад) — не дёргаем
   if(Date.now()-_lastScrollAt<3000)return false;
+  // тянет мышью выделение или полосу прокрутки, держит выделенный текст — не дёргаем
+  if(rtHandsBusy())return false;
   // вкладка браузера не активна — нет смысла (обновим, когда вернётся)
   if(document.hidden)return false;
   // на экране входа — не обновляем
