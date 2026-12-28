@@ -2173,19 +2173,43 @@ function moduleHead(o){
    и так — прокручивается внутри себя. Зовут «Заказы» (js/11) и «CPA трафик» (js/37). */
 function actMenuPlace(btn,menu){
   const r=btn.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;
+  const below=vh-r.bottom-14,above=r.top-14,full=vh-16;
+  menu.classList.remove('act-tight','act-cols');
   menu.style.position='fixed';
+  menu.style.width='';
   menu.style.minWidth=Math.max(220,Math.min(r.width,vw-16))+'px';
   menu.style.maxWidth=(vw-16)+'px';
   menu.style.maxHeight='';menu.style.overflowY='';
   menu.style.left='0px';menu.style.top='0px';
   menu.style.display='flex';                       // показываем, чтобы измерить
-  const w=menu.offsetWidth,h=menu.offsetHeight;
-  const below=vh-r.bottom-14,above=r.top-14;
-  const up=h>below&&above>below;
-  const room=Math.max(140,up?above:below);
-  menu.style.maxHeight=room+'px';menu.style.overflowY='auto';
-  menu.style.left=Math.max(8,Math.min(r.left,vw-w-8))+'px';
-  menu.style.top=(up?Math.max(8,r.top-6-Math.min(h,room)):(r.bottom+6))+'px';
+  let w=menu.offsetWidth,h=menu.offsetHeight,cols=false;
+  const measure=()=>{w=menu.offsetWidth;h=menu.offsetHeight;};
+  const oneCol=()=>{menu.classList.remove('act-cols');menu.style.width='';cols=false;measure();};
+  /* НЕ ПОМЕЩАЕТСЯ НИ ВНИЗ, НИ ВВЕРХ (жалоба 28.12.2026, видео с ноутбука: экран низкий, страница увеличена).
+     Пунктов уже 26, и меню открывалось окошком на 5 строк то вверх, то вниз — нужный пункт приходилось
+     выкручивать. Теперь по шагам: строки плотнее → две колонки (если окно шире 700) → сбоку от кнопки во всю
+     высоту окна. Кнопку меню не закрывает: двойной щелчок по ней не должен попасть в пункт (там платные рассылки). */
+  if(h>below&&h>above){menu.classList.add('act-tight');measure();}
+  if(h>below&&h>above&&vw>=700&&menu.children.length>=8){
+    menu.style.width=Math.min(vw-16,w*2+6)+'px';menu.classList.add('act-cols');cols=true;measure();
+    if(h>full)oneCol();                            // и в две колонки не входит — одна колонка с прокруткой
+  }
+  let left=Math.max(8,Math.min(r.left,vw-w-8)),top,room;
+  if(h<=below){top=r.bottom+6;room=Math.max(140,below);}
+  else if(h<=above){top=Math.max(8,r.top-6-h);room=above;}
+  else{
+    let sideR=r.right+8+w<=vw-8,sideL=r.left-8-w>=8;
+    if(!sideR&&!sideL&&cols){oneCol();left=Math.max(8,Math.min(r.left,vw-w-8));sideR=r.right+8+w<=vw-8;sideL=r.left-8-w>=8;}
+    if(sideR||sideL){
+      left=sideR?r.right+8:r.left-8-w;room=full;
+      top=Math.max(8,Math.min(r.top,vh-8-Math.min(h,full)));
+    }else{                                         // узкое окно (телефон): как раньше — туда, где больше места
+      const up=above>below;room=Math.max(140,up?above:below);
+      top=up?Math.max(8,r.top-6-Math.min(h,room)):(r.bottom+6);
+    }
+  }
+  if(!cols){menu.style.maxHeight=room+'px';menu.style.overflowY='auto';}
+  menu.style.left=left+'px';menu.style.top=top+'px';
   menu.scrollTop=0;
 }
 function copyBtn(text,title){

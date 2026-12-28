@@ -4038,6 +4038,12 @@ body.nav-collapsed .sidebar-refresh::after{content:'⟳';font-size:15px}
 .act-menu{overscroll-behavior:contain;box-sizing:border-box}
 .act-menu>*{flex:0 0 auto}
 .act-menu .act-item{white-space:normal}
+/* меню не помещается ни вниз, ни вверх (28.12.2026, actMenuPlace): строки плотнее и, если хватает ширины, две колонки */
+.act-menu.act-tight .act-item{padding:7px 10px;font-size:13.5px}
+.act-menu.act-tight .act-note{padding:4px 10px}
+.act-menu.act-cols{display:block!important;column-count:2;column-gap:6px}
+.act-menu.act-cols>*{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:2px}
+.act-menu.act-cols .act-note{max-width:none}
 .act-menu{scrollbar-width:thin;scrollbar-color:#c5cde0 transparent}
 .act-menu::-webkit-scrollbar{width:10px}
 .act-menu::-webkit-scrollbar-thumb{background:#c5cde0;border-radius:6px;border:2px solid #fff}
