@@ -465,6 +465,25 @@ function bindDoubleTap(el,fn){
 // и «Асанали  » — один и тот же партнёр. Точное сравнение по строке уже приводило
 // к тому, что партнёр не подтягивался и заказы оставались без привязки к нему.
 const normName = v => String(v == null ? '' : v).trim().toLowerCase().replace(/\s+/g, ' ');
+/* ПОИСК ПО СЛОВАМ В ЛЮБОМ ПОРЯДКЕ (29.12.2026, просьба владельца). Поиск сравнивал набранное как одну
+   фразу: «имя фамилия» не находило клиента, записанного «фамилия имя». Теперь подходит и фраза целиком,
+   и случай, когда в тексте есть КАЖДОЕ слово запроса по отдельности (порядок и число пробелов не важны,
+   «ё» = «е»). Так же устроен отбор в базе: orders_all_list («Все заказы»).
+   qHas(текст, запрос) — для отбора в браузере; qWordsCond(колонка, запрос) — условие для or(...) у PostgREST:
+   «в колонке есть все слова»; пусто, если слово одно или их больше пяти (тогда работает обычный поиск фразой). */
+function qHas(hay, q) {
+  const h = String(hay == null ? '' : hay).toLowerCase(), s = String(q == null ? '' : q).toLowerCase().trim();
+  if (!s || h.includes(s)) return true;
+  const w = s.replace(/ё/g, 'е').split(/\s+/).filter(Boolean);
+  if (w.length < 2) return false;
+  const he = h.replace(/ё/g, 'е');
+  return w.every(x => he.includes(x));
+}
+function qWordsCond(col, q) {
+  const w = String(q == null ? '' : q).replace(/[,()"\\%*_]/g, ' ').split(/\s+/).filter(Boolean);
+  if (w.length < 2 || w.length > 5) return '';
+  return 'and(' + w.map(x => `${col}.ilike."*${x}*"`).join(',') + ')';
+}
 const findPartnerByName = nm => {
   const k = normName(nm);
   return k ? ((S.partners || []).find(p => normName(p.name) === k) || null) : null;

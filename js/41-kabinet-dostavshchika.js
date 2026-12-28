@@ -302,8 +302,8 @@ function dcabRows(){
   else if(String(dcabF.view).startsWith('st:')){const sid=dcabF.view.slice(3);rows=rows.filter(o=>sid==='-'?!o.status_id:o.status_id===sid);}
   if(q){
     const qd=q.replace(/\D/g,'');
-    rows=rows.filter(o=>String(o.code||'').includes(q)||String(o.client||'').toLowerCase().includes(q)
-      ||String(o.address||'').toLowerCase().includes(q)||(qd.length>=3&&(String(o.phone||'').replace(/\D/g,'').includes(qd)||String(o.phone2||'').replace(/\D/g,'').includes(qd))));
+    rows=rows.filter(o=>String(o.code||'').includes(q)||qHas(o.client,q)
+      ||qHas(o.address,q)||(qd.length>=3&&(String(o.phone||'').replace(/\D/g,'').includes(qd)||String(o.phone2||'').replace(/\D/g,'').includes(qd))));
   }
   return rows;
 }

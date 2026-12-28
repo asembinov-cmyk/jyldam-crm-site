@@ -921,7 +921,7 @@ function filteredHistory(){
     if(q){
       const chg=(r.changes||[]).map(c=>`${c.label} ${c.old} ${c.new}`).join(' ');
       const hay=[r.user_name,ENTITY_LABEL[r.entity]||r.entity,r.entity_label,ACTION_LABEL[r.action]||r.action,chg].join(' ').toLowerCase();
-      if(!hay.includes(q)&&!qIds.has(String(r.entity_id||'')))return false;
+      if(!qHas(hay,q)&&!qIds.has(String(r.entity_id||'')))return false;
     }
     return true;
   });

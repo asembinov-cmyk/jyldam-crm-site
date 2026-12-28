@@ -1132,6 +1132,7 @@ async function fillFind(){
   // поиск по имени показывал бы вообще всё (те же грабли были в «Сортировке»).
   const isTrack=/^[A-Za-z]{2}\d+[A-Za-z]{2}$/.test(q.replace(/\s/g,''));
   const conds=[`code.ilike.%${like(q)}%`,`client.ilike.%${like(q)}%`];
+  {const w=qWordsCond('client',q);if(w)conds.push(w);}   // ФИО: слова в любом порядке (js/01)
   if(isTrack)conds.push(`track.ilike.%${like(q.replace(/\s/g,''))}%`);
   // Цифры трека телефоном быть не могут — лишнее условие по 26 тысячам строк ни к чему.
   else if(digits.length>=4)conds.push(`phone.ilike.%${digits}%`);

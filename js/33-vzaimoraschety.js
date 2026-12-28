@@ -582,6 +582,7 @@ function stMatchSearch(hay, query) {
   if (!q) return true;
   const raw = String(hay || "").toLowerCase();
   if (raw.includes(q)) return true;
+  if (/\s/.test(q) && typeof qHas === "function" && qHas(raw, q)) return true;   // слова в любом порядке (js/01)
   const digits = q.replace(/\D/g, "");
   if (digits.length < 4) return false;
   return raw.replace(/\D/g, "").includes(digits);

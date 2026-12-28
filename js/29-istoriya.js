@@ -382,6 +382,8 @@ function histGridSearch(kind){
       // пробел — «*»: в базе ФИО бывает с двумя пробелами подряд, ищем слова в любом числе пробелов
       const like=col=>`${col}.ilike."*${safe.replace(/ /g,'*')}*"`;
       const parts=kind==='orders'?[like('code'),like('track'),like('client')]:[like('name'),like('address')];
+      // «имя фамилия» при записанном «фамилия имя»: все слова в ФИО, порядок любой (qWordsCond, js/01)
+      {const w=qWordsCond(kind==='orders'?'client':'name',safe);if(w)parts.push(w);}
       if(digits.length>=6)parts.push(`phone.ilike."*${digits.slice(-10)}*"`);
       let q=sb.from(kind).select('*').or(parts.join(','));
       if(_hist.from)q=kind==='orders'?q.lt('created_at',histDayTs(_hist.from)):q.lt('pickup_date',_hist.from);

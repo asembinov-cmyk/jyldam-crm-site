@@ -75,10 +75,10 @@ function sortingListFiltered(processed){
   if(q){
     const qDigits=q.replace(/\D/g,'');
     rows=rows.filter(o=>
-      (o.client||'').toLowerCase().includes(q)
+      qHas(o.client,q)                                 // ФИО — слова в любом порядке (qHas, js/01)
       ||(o.code||'').toLowerCase().includes(q)
-      ||sortingDestText(o).toLowerCase().includes(q)   // по городу назначения тоже
-      ||sortingGoodsText(o).toLowerCase().includes(q)  // и по товару из состава
+      ||qHas(sortingDestText(o),q)                     // по городу назначения тоже
+      ||qHas(sortingGoodsText(o),q)                    // и по товару из состава
       ||(qDigits&&(o.phone||'').includes(qDigits)) // цифры сравниваем только если в запросе реально есть цифры
     );
   }
@@ -557,7 +557,7 @@ function renderSortManualPick(data,extraCandidates){
   const pool=sortingPool();
   const renderList=(q)=>{
     const ql=q.trim().toLowerCase();
-    let list=ql?pool.filter(o=>(o.client||'').toLowerCase().includes(ql)||(o.phone||'').includes(ql.replace(/\D/g,''))||(o.address||'').toLowerCase().includes(ql)):extraCandidates.map(x=>x.o);
+    let list=ql?pool.filter(o=>qHas(o.client,ql)||(o.phone||'').includes(ql.replace(/\D/g,''))||qHas(o.address,ql)):extraCandidates.map(x=>x.o);
     list=list.slice(0,20);
     if(!list.length)return `<div class="hint" style="padding:10px 0">${ql?'Ничего не найдено':'Начните вводить ФИО, телефон или адрес'}</div>`;
     return list.map(o=>{

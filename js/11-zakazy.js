@@ -2679,7 +2679,7 @@ function filteredOrders(){
       const phoneDigits=(o.phone||'').replace(/\D/g,'');
       const qDigitsNorm=(qDigits.length===11&&(qDigits[0]==='7'||qDigits[0]==='8'))?qDigits.slice(1):qDigits;
       const matchByPhone=qDigitsNorm.length>=5&&phoneDigits.includes(qDigitsNorm);
-      if(!hay.includes(q)&&!matchByPhone)return false;
+      if(!qHas(hay,q)&&!matchByPhone)return false;   // слова запроса — в любом порядке (qHas, js/01)
     }
     return true;
   }).sort(ordersCompare);

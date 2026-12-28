@@ -2394,7 +2394,8 @@ async function loadActivityLog(){
     if(q.length>=3)await Promise.all([histLogIdsFetch(),histInbFetch()]);
     else _histInb={q:'',ids:[],rows:[]};
     if(q.length>=3){const w=q.replace(/ /g,'*'),ids=histLogIds();if(/^[0-9a-f-]{36}$/i.test(q))ids.push(q);
-      qb=qb.or(`entity_label.ilike."*${w}*",user_name.ilike."*${w}*"`+(ids.length?`,entity_id.in.(${ids.join(',')})`:''));}
+      const wl=qWordsCond('entity_label',q),wu=qWordsCond('user_name',q);   // слова в любом порядке (js/01)
+      qb=qb.or(`entity_label.ilike."*${w}*",user_name.ilike."*${w}*"`+(wl?','+wl+','+wu:'')+(ids.length?`,entity_id.in.(${ids.join(',')})`:''));}
     if(!histLogSearchAll()){
       if(hf.from)qb=qb.gte('created_at',hf.from+'T00:00:00+05:00');
       if(hf.to){const d=new Date(hf.to+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);qb=qb.lt('created_at',d.toISOString().slice(0,10)+'T00:00:00+05:00');}

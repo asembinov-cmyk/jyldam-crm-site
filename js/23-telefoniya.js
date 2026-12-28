@@ -151,6 +151,8 @@ async function telCallsLoad(){
       if(txt&&/[^\d\s+\-]/.test(txt)){
         parts.push('caller_name.ilike.*'+txt+'*');
         parts.push('operator_name.ilike.*'+txt+'*');
+        // «имя фамилия» при записанном «фамилия имя» — слова в любом порядке (qWordsCond, js/01)
+        {const a=qWordsCond('caller_name',txt),b=qWordsCond('operator_name',txt);if(a)parts.push(a,b);}
       }
       if(parts.length)q=q.or(parts.join(','));
     }
