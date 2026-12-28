@@ -687,6 +687,7 @@
   <div class="foot">Jyldam Logistics · доставка по Казахстану · <a href="privacy.html">Конфиденциальность</a></div>
 </div></main>
 <div class="scan hide" id="scanBox"><video id="scanV" playsinline muted></video><div class="scan-fr"><i></i></div><div class="scan-t">Наведите камеру на штрих-код посылки</div><button class="scan-x" id="scanX" type="button" aria-label="Закрыть">✕</button></div>
+<script src="js/61-yazyki.js?v=173b0e55"></script>
 <script>
 (function(){
   const API = 'https://tdexhspesodslwgbxojw.supabase.co/functions/v1/client-track';
@@ -2093,6 +2094,7 @@
       + `<button class="sa-mb" type="button" data-nav="chat"><span class="ic">${I.chat}</span><span>Создать заказы списком<small>Ассистент разберёт сразу несколько получателей</small></span><span class="chev">${I.right}</span></button>`
       + `<a class="sa-mb" href="https://wa.me/77072109898?text=${encodeURIComponent('Здравствуйте! Пишу из кабинета магазина ' + (p.name || ''))}" target="_blank" rel="noopener"><span class="ic" style="color:#1f9a4d;background:#e5f3e9">${I.wa}</span><span>Написать в WhatsApp<small>+7 707 210 98 98</small></span><span class="chev">${I.right}</span></a>`
       + `<a class="sa-mb" href="tel:+77072109898"><span class="ic">${I.phone}</span><span>Позвонить<small>Перенести заявку, сменить пароль</small></span><span class="chev">${I.right}</span></a>`
+      + (window.jyLangHtml ? `<div class="sa-mb" style="cursor:default"><span class="ic">${I.chat}</span><span data-noi18n>Язык<small>Тіл · Language</small></span>${jyLangHtml('light')}</div>` : '')
       + `<button class="sa-mb red" type="button" data-sa="logout"><span class="ic">${I.out}</span><span>Выйти</span></button></div>`;
   }
   function vChat(){
