@@ -250,12 +250,30 @@ function robotRecUpload(box){
   inp.click();
 }
 
+/* ДОПОЛНИТЕЛЬНЫЕ УСЛОВИЯ ОТБОРА (28.12.2026). Кроме полей формы в auto_filter бывают условия, которых в форме
+   нет: города доставки (ket_delivery), партнёры (staff_ids), возраст заказа (max_age_hours), need_date,
+   no_courier_status — их понимает база (tel_robot_cpa_match). Раньше форма при сохранении собирала отбор
+   заново и молча стирала их; теперь они переносятся как есть и показаны строкой под отбором. */
+const ROBOT_F_FORM=['auto','delivery','send_status','status_kz','days','once'];
+const ROBOT_CITY={'ALMATA':'Алматы','ASTANA-KURER':'Астана','SHIMKENT':'Шымкент','AKTOBE':'Актобе','KARAGANDA':'Караганда'};
+let robotFormExtra=null;
+function robotFilterExtra(f){const x={};Object.keys(f||{}).forEach(k=>{if(!ROBOT_F_FORM.includes(k))x[k]=f[k];});return Object.keys(x).length?x:null;}
+function robotFilterExtraText(f){
+  f=f||{};const p=[];
+  if((f.ket_delivery||[]).length)p.push('только города: '+f.ket_delivery.map(c=>ROBOT_CITY[String(c).toUpperCase()]||c).join(', '));
+  if((f.staff_ids||[]).length)p.push('только партнёры: '+f.staff_ids.join(', '));
+  if(f.max_age_hours)p.push('заказ не старше '+f.max_age_hours+' ч');
+  if(f.need_date)p.push('дата доставки не в прошлом');
+  if(f.no_courier_status)p.push('статус курьера ещё не ставили');
+  return p.join(' · ');
+}
 function robotCpaFilterText(f,src){
   f=f||{};
   const p=[];
   if(f.delivery)p.push(f.delivery==='mail'?'почтовые':'курьерские');
   if((f.send_status||[]).length)p.push('отправка: '+f.send_status.map(c=>ROBOT_SEND[c]||c).join(', '));
   if((f.status_kz||[]).length)p.push('посылка: '+f.status_kz.map(c=>ROBOT_KZ[c]||c).join(', '));
+  {const x=robotFilterExtraText(f);if(x)p.push(x);}
   return (f.auto?(f.once?'сам, один звонок на заказ: ':'сам, раз в 10 мин: '):(src==='orders'?'вручную из «Заказов» · ':'вручную из Fullfilment · '))+(p.join(' · ')||'все заказы');
 }
 function robotKeyRow(k){
@@ -277,6 +295,7 @@ function robotKeyRow(k){
 
 function robotScriptModal(id){
   const s0=id?(robotScripts||[]).find(x=>x.id===id):null;
+  robotFormExtra=robotFilterExtra(s0&&s0.auto_filter);
   const s=s0||{name:'',src:'orders',auto_filter:null,text_ru:'',text_kz:'',lang:'ru',voice_ru:'irina',keys:[{digit:'1',label:'',status_id:'',say_ru:'',say_kz:''}],
     repeat_times:2,max_attempts:3,retry_minutes:60,hour_from:9,hour_to:20,trigger_status_id:null,noanswer_status_id:null,active:false};
   const ro=!robotCanEdit();
@@ -297,6 +316,7 @@ function robotScriptModal(id){
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="rs_f_auto" ${(s.auto_filter||{}).auto?'checked':''}> Звонить само: раз в 10 минут ставить в очередь все такие заказы (один звонок в сутки на заказ)</label>
       <label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="rs_f_once" ${(s.auto_filter||{}).once?'checked':''}> Звонить каждому заказу только один раз (не повторять на следующий день)</label>
       <div class="field" style="margin-top:6px;max-width:260px"><label>Брать заказы, добавленные за последние, дней</label><input id="rs_f_days" inputmode="numeric" value="${esc(String((s.auto_filter||{}).days||30))}"></div>
+      ${robotFilterExtraText(s.auto_filter)?`<div class="hint" style="font-size:12px;margin:6px 0"><b>Дополнительные условия</b> (меняются по просьбе, в форме их нет; при сохранении остаются): ${esc(robotFilterExtraText(s.auto_filter))}.</div>`:''}
       <span class="hint" style="font-size:12px">Без галочки «звонить само» заказы ставят вручную: отметить в гриде → «⚙ Действие → 🤖 Робот-обзвон». У Jyldam отбор не обязателен: без статусов робот звонит только по заказам, поставленным вручную или по статусу заказа. Заказ, который пока ждал звонка, ушёл из отбора (логист уже поставил на доставку) — робот ему не звонит.</span>
     </div>
     <div class="field" style="margin-top:10px"><label>Что говорит робот — по-русски</label>
@@ -406,6 +426,7 @@ function robotReadForm(){
     if(auto_filter.auto&&!auto_filter.send_status.length&&!auto_filter.status_kz.length)return {error:'Для автозапуска выберите хотя бы один статус — иначе робот позвонит по всем заказам'};
     // у Jyldam отбор не обязателен: пустой — как раньше (по статусу заказа или вручную)
     if(src==='orders'&&!auto_filter.auto&&!auto_filter.delivery&&!auto_filter.send_status.length&&!auto_filter.status_kz.length)auto_filter=null;
+    if(auto_filter&&robotFormExtra)auto_filter=Object.assign({},robotFormExtra,auto_filter);
   }
   const int=(id,min,max,label)=>{const v=parseInt(val(id),10);return (v>=min&&v<=max)?v:{bad:`${label}: от ${min} до ${max}`};};
   const rep=int('rs_rep',1,4,'Повторов фразы'),att=int('rs_att',1,10,'Попыток дозвона'),retry=int('rs_retry',5,1440,'Пауза между попытками'),
