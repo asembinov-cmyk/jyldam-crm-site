@@ -3741,7 +3741,7 @@ async function exportInboundToExcel(rows){
     'Адрес':o.address||'',
     'Тип доставки':inboundDeliveryLabel(o),
     'Дата доставки':(typeof inbDeliveryDay==='function'&&inbDeliveryDay(o))?fmtDate(inbDeliveryDay(o)):'',
-    'ИП':typeof inbIpName==='function'?inbIpName(o):(o.sender_ip||''),
+    'Отправитель (ИП)':typeof inbIpName==='function'?inbIpName(o):(o.sender_ip||''),
     'Дата оплаты':o.pay_date?fmtDate(o.pay_date):'',
     'Комментарий':o.comment||'',
     'Админ логистики':o.logist_admin||'',
@@ -3768,10 +3768,13 @@ async function exportInboundToExcel(rows){
      почтовых заказов уходит на почту, курьерских — курьерам, и служебные колонки там не нужны.
      Без фильтра типа доставки выгружается всё. «Источник» убран из выгрузки совсем.
      «Индекс» и «Вес» нужны почтовому реестру, в курьерском их нет; «Товар» есть всегда. */
-  const DROP_SERVICE=['ИП','Дата оплаты','Комментарий','Админ логистики','Статус курьера','Номер курьера','Статус проверки',
+  /* «ОТПРАВИТЕЛЬ (ИП)» В ПОЧТОВОЙ ВЫГРУЗКЕ ОСТАЁТСЯ (29.12.2026, жалоба сотрудника: «при скачивании реестра не
+     выходит столбец отправитель (ИП)»). ИП — отправитель для почты, в почтовом файле он нужен; раньше столбец
+     назывался «ИП» и вырезался вместе со служебными. В курьерской выгрузке его по-прежнему нет. */
+  const DROP_SERVICE=['Дата оплаты','Комментарий','Админ логистики','Статус курьера','Номер курьера','Статус проверки',
     'Статус контроля','Отправлен в нас. пункт получателя','Статус почты','Звонковый статус','Привязка товара','Склад списан'];
   const dtype=(typeof inbFilter!=='undefined'&&inbFilter.delivery)||'';
-  const drop=dtype==='mail'?['Город','Район города'].concat(DROP_SERVICE):dtype==='courier'?['Индекс','Трек-номер','Вес, кг'].concat(DROP_SERVICE):[];
+  const drop=dtype==='mail'?['Город','Район города'].concat(DROP_SERVICE):dtype==='courier'?['Индекс','Трек-номер','Вес, кг','Отправитель (ИП)'].concat(DROP_SERVICE):[];
   if(drop.length)data.forEach(r=>drop.forEach(k=>{delete r[k];}));
   const ws=XLSX.utils.json_to_sheet(data);
   const cols=Object.keys(data[0]||{});
