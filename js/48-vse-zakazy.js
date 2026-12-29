@@ -355,6 +355,12 @@ function oaKassaHtml(d,total){
    Права — как в своём разделе: Fullfilment → «редактирование» Fullfilment, Jyldam → «Заказов», Барахолка — только
    статус заказа. Отметки (oaSel) живут между страницами и сбрасываются при смене фильтра. */
 let oaSel=new Map();
+/* ПОИСК НЕ ТЕРЯЕТ НАБРАННОЕ (29.12.2026). Страница перерисовывается целиком, в том числе когда догрузился
+   ответ на прошлый запрос. Поле создавалось заново со старым текстом отбора, набранные после этого знаки
+   пропадали, а таймер старого поля затем возвращал их — уже с курсором в середине: вместо «10091» выходило
+   «19100». Теперь таймер общий на страницу (_oaQT), а недонабранный текст (_oaQDirty) и выделение
+   переносятся в новое поле. */
+let _oaQT=null,_oaQDirty=false;
 const OA_ED={ks:{cpa:'send_status',jy:'ket_send_status'},kz:{cpa:'status_kz',jy:'ket_status_kz'},
   cst:{cpa:'courier_status_id',jy:'courier_status_id'},cno:{cpa:'courier_no',jy:'courier_no'},
   chk:{cpa:'check_status_id'},ctl:{cpa:'control_status_id'},st:{jy:'status_id',bar:'status_id'}};
@@ -725,7 +731,9 @@ function renderOrdersAll(){
   const shown=oaF.section?(+cnt[oaF.section]||0):total;
   const pages=Math.max(1,Math.ceil(shown/oaPer));
   const td=localToday();
-  const prevQ=document.activeElement&&document.activeElement.id==='oaQ'?{s:document.activeElement.selectionStart}:null;
+  const liveQ=$('oaQ');
+  const prevQ=liveQ&&document.activeElement===liveQ?{s:liveQ.selectionStart,e:liveQ.selectionEnd}:null;
+  const typedQ=liveQ&&_oaQDirty?liveQ.value:null;   // набрано, но ещё не ушло в отбор
   const prevSL=$('oaTable')?$('oaTable').scrollLeft:0;   // перерисовка не возвращает таблицу к первому столбцу
   $('main').innerHTML=`<div class="page-head oa-head">${ordersViewSwitch(false)}</div>
   ${oaStatsHtml(d)}
@@ -787,14 +795,16 @@ function renderOrdersAll(){
   document.querySelectorAll('[data-ordersview]').forEach(b=>{b.onclick=()=>openOrdersSection(b.dataset.ordersview);});
   const go=()=>{oaPage=1;oaSel.clear();renderOrdersAll();};      // отбор сменился — отметки сбрасываются
   const q=$('oaQ');
-  if(prevQ){q.focus();try{q.setSelectionRange(prevQ.s,prevQ.s);}catch(e){}}
-  let qt=null;q.oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{oaF.q=q.value.trim();go();},400);};
-  q.onkeydown=ev=>{if(ev.key==='Enter'){clearTimeout(qt);oaF.q=q.value.trim();go();}};
+  if(typedQ!=null&&q.value!==typedQ)q.value=typedQ;
+  if(prevQ){q.focus();const n=q.value.length,a=prevQ.s==null?n:Math.min(prevQ.s,n),b=prevQ.e==null?a:Math.min(prevQ.e,n);try{q.setSelectionRange(a,b);}catch(e){}}
+  const qGo=()=>{clearTimeout(_oaQT);_oaQT=null;_oaQDirty=false;const el=$('oaQ');if(!el)return;oaF.q=el.value.trim();go();};
+  q.oninput=()=>{_oaQDirty=true;clearTimeout(_oaQT);_oaQT=setTimeout(qGo,400);};
+  q.onkeydown=ev=>{if(ev.key==='Enter')qGo();};
   // столбец из Excel: однострочное поле склеило бы значения — переносы строк меняем на запятые
   q.onpaste=e=>{const txt=(e.clipboardData||window.clipboardData).getData('text')||'';if(!/[\r\n]/.test(txt))return;
     e.preventDefault();const ins=txt.split(/[\r\n\t]+/).map(x=>x.trim()).filter(Boolean).join(', ');
     const a=q.selectionStart!=null?q.selectionStart:q.value.length,b=q.selectionEnd!=null?q.selectionEnd:a;
-    q.value=q.value.slice(0,a)+ins+q.value.slice(b);clearTimeout(qt);oaF.q=q.value.trim();go();};
+    q.value=q.value.slice(0,a)+ins+q.value.slice(b);qGo();};
   if($('oaQMiss'))$('oaQMiss').onclick=()=>{const m=(oaData&&oaData.qmiss)||[];
     showInfo('Не найдено: '+m.length,`<div class="hint" style="margin-bottom:6px">Этих значений нет ни среди заказов Jyldam, ни среди Fullfilment (по всем датам). <button type="button" class="btn sm ghost" id="oaQMissCopy">Скопировать</button></div><textarea readonly style="width:100%;height:280px;font:13px/1.4 ui-monospace,Menlo,monospace">${esc(m.join('\n'))}</textarea>`);
     setTimeout(()=>{const c=$('oaQMissCopy');if(c)c.onclick=()=>{copyText(m.join('\n'));toast('Скопировано: '+m.length);};},0);};
@@ -880,7 +890,7 @@ function renderOrdersAll(){
   if($('oaOnToday'))$('oaOnToday').onchange=e=>{const on=e.target.checked;
     if(on){oaF.delivery='courier';oaF.ks=['0'];oaF.kz=['2'];oaF.dfrom=td;oaF.dto=td;}
     else{oaF.delivery='';oaF.ks=[];oaF.kz=[];oaF.dfrom='';oaF.dto='';}go();};
-  $('oaReset').onclick=()=>{oaF=oaFresh();oaF.from=td;oaF.to=td;if(oaDkLock())oaF.delivery=oaDkLock();go();};
+  $('oaReset').onclick=()=>{clearTimeout(_oaQT);_oaQT=null;_oaQDirty=false;oaF=oaFresh();oaF.from=td;oaF.to=td;if(oaDkLock())oaF.delivery=oaDkLock();go();};
   $('oaRefresh').onclick=()=>{oaData=null;oaLoad();};
   if($('oaRetry'))$('oaRetry').onclick=()=>{oaData=null;oaLoad();};
   document.querySelectorAll('[data-oapage]').forEach(btn=>btn.onclick=()=>{const k=btn.dataset.oapage;
