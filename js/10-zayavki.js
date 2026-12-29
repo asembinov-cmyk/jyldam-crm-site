@@ -864,7 +864,7 @@ async function setPickupStatus(id,statusId,sel){
   const stName=((S.statuses||[]).find(s=>s.id===statusId)||{}).name||'';
   if(/забрал/i.test(stName)){
     const left=(S.orders||[]).filter(o=>o.pickup_id===p.id&&o.ai_created&&Object.prototype.hasOwnProperty.call(o,'picked_at')
-      &&!o.picked_at&&!o.pick_missed_at&&!/отмен/i.test(((S.orderStatuses||[]).find(s=>s.id===o.status_id)||{}).name||''));
+      &&!o.picked_at&&!o.pick_missed_at&&!o.sorted_at /* 29.12.2026: принят складом — отметка курьера уже не нужна */&&!/отмен/i.test(((S.orderStatuses||[]).find(s=>s.id===o.status_id)||{}).name||''));
     if(left.length){
       const msg=`Нельзя поставить «${stName}»: без отметки заказы из чата — ${left.map(o=>'#'+o.code).join(', ')}.\n\nОткройте заказы заявки: по каждому введите ID с пакета или нажмите «Не отдали».`;
       if(typeof isAdmin==='function'&&isAdmin()){

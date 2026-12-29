@@ -80,6 +80,8 @@ function orderChatTag(o){
    там получатель, ID и кнопка «Принял посылку». Отметка — orders.picked_at / picked_by_name.
    Пока колонок нет в загруженных заказах (вкладка открыта до правки), кнопки нет. */
 function orderPickReady(o){return !!o&&Object.prototype.hasOwnProperty.call(o,'picked_at');}
+// сколько заказов из чата ещё без отметки: не принят по ID, не «Не отдали» и ещё не принят складом (29.12.2026)
+function pomChatLeft(list){return (list||[]).filter(o=>orderFromChat(o)&&orderPickReady(o)&&!o.picked_at&&!o.pick_missed_at&&!o.sorted_at).length;}
 function pomChatBlock(o,canEdit){
   // фото, которые успели добавить раньше, остаются видны — но только на просмотр
   const old=pickupPhotos(o).length?`<div class="pom-photos" data-pomphotos="${o.id}" data-pomro="1">${photoBlockHtml(o,false)}</div>`:'';
@@ -89,6 +91,8 @@ function pomChatBlock(o,canEdit){
   const how=`<div class="pom-chatnote">Заказ из чата — фото не нужно. Возьмите пакет, найдите на нём ID <b>${esc(o.code)}</b> и введите его в поле «ID с пакета» вверху. Нет такого пакета — нажмите «Не отдали».</div>`;
   if(!orderPickReady(o))return old+how;
   if(o.picked_at)return old+`<div class="pom-picked"><span>✓ Посылка принята по ID · <b>${esc(o.picked_by_name||'—')}</b> · ${esc(fmtDateTime(o.picked_at))}</span>${canEdit?`<button type="button" class="btn sm ghost" data-pomunpick="${o.id}">Отменить</button>`:''}</div>`;
+  // 29.12.2026: склад уже принял посылку (sorted_at) — значит курьер её забрал; ID с пакета больше не спрашиваем
+  if(o.sorted_at)return old+`<div class="pom-picked"><span>✓ Посылка уже на складе · принята складом ${esc(fmtDateTime(o.sorted_at))}</span></div>`;
   if(o.pick_missed_at)return old+`<div class="pom-picked wait"><span>🚫 Партнёр не отдал пакет · <b>${esc(o.pick_missed_by||'—')}</b> · ${esc(fmtDateTime(o.pick_missed_at))}</span>${canEdit?`<button type="button" class="btn sm ghost" data-pomunmiss="${o.id}">Отменить</button>`:''}</div>`;
   return old+how+(canEdit
     ?`<button type="button" class="btn sm ghost" data-pommiss="${o.id}">🚫 Не отдали</button>`
@@ -1182,10 +1186,11 @@ async function pickupOrdersModal(pickupId){
         <button type="button" class="btn sm primary" id="pom_save_top">💾 Сохранить</button>
       </div>
     </div>
-    ${fullList.some(orderFromChat)?`<div class="pom-chatnote" style="margin:10px 0 0">В заявке есть заказы <b>из чата</b> (${fullList.filter(orderFromChat).length}). На их пакетах написан ID — такие посылки <b>фотографировать не нужно</b>: найдите заказ с этим ID ниже и нажмите <b>«Принял посылку»</b>. Фото делайте только посылкам с бумажной накладной.</div>`:''}
-    ${canEditPhoto&&fullList.some(orderFromChat)?`<div class="pom-scan pom-pickid" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+    ${fullList.some(orderFromChat)?`<div class="pom-chatnote" style="margin:10px 0 0">В заявке есть заказы <b>из чата</b> (${fullList.filter(orderFromChat).length}). На их пакетах написан ID — такие посылки <b>фотографировать не нужно</b>. Поле «ID с пакета» <b>одно на все пакеты</b>: введите ID с первого пакета и нажмите <b>«Принять»</b>, потом ID со следующего — и так с каждого. Пакета нет — «Не отдали» у этого заказа. Фото делайте только посылкам с бумажной накладной.</div>`:''}
+    ${canEditPhoto&&fullList.some(orderFromChat)?`<div class="pom-scan pom-pickid" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;position:sticky;top:0;z-index:3;background:var(--paper,#fff);padding:8px 0;box-shadow:0 8px 8px -8px rgba(16,26,56,.28)">
       <input id="pom_pick_id" inputmode="numeric" autocomplete="off" placeholder="ID с пакета (заказ из чата)" style="flex:1 1 200px;font-size:20px;padding:12px;font-weight:700;letter-spacing:1px">
       <button type="button" class="btn primary" id="pom_pick_go">✓ Принять</button>
+      <div style="flex-basis:100%;font-size:13px;color:var(--muted)">${pomChatLeft(fullList)?`Осталось отметить: <b>${pomChatLeft(fullList)}</b> из ${fullList.filter(orderFromChat).length}`:'Все заказы из чата отмечены ✓'}</div>
       <div id="pom_pick_msg" style="flex-basis:100%;font-size:14px;font-weight:600"></div></div>`:''}
     ${list.some(o=>o.track)?`<div class="pom-scan"><input id="pom_scan_input" placeholder="📷 Отсканируйте штрих-код посылки, чтобы найти её заказ…" autocomplete="off"></div>`:''}`;
     if(!list.length)return head+(isBarP?`<div class="empty"><div class="big">Заказов пока нет</div>Нажмите «📷 Сканировать посылки» и отсканируйте штрих-код трек-номера на каждой посылке — заказ создастся сам.</div>`:`<div class="empty"><div class="big">Заказов пока нет</div>Нажмите «Добавить заказы» или «Заказы из фото».</div>`);
@@ -1228,7 +1233,7 @@ async function pickupOrdersModal(pickupId){
     if(noPhoto.length){toast(`Добавьте фото к заказам (${noPhoto.length} без фото)`);return false;}
     // Заказы из чата курьер отмечает кнопкой «Принял». Не блокируем: посылку по такому
     // заказу партнёр мог и не отдать — но молча оставить без отметки тоже нельзя.
-    const notPicked=list.filter(o=>orderFromChat(o)&&orderPickReady(o)&&!o.picked_at&&!o.pick_missed_at);
+    const notPicked=list.filter(o=>orderFromChat(o)&&orderPickReady(o)&&!o.picked_at&&!o.pick_missed_at&&!o.sorted_at);
     if(notPicked.length&&isCourier()&&!confirm(`Без отметки заказы из чата: ${notPicked.map(o=>'#'+o.code).join(', ')}.\n\nПо каждому: введите ID с пакета или нажмите «Не отдали». Без этого заявку не закрыть «Забрал посылки».\n\nВсё равно закрыть окно?`))return false;
     // размер пакета тоже обязателен — курьер должен указать его на месте, глядя на посылку
     const noSize=list.filter(o=>!o.size);
