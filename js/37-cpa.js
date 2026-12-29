@@ -757,7 +757,9 @@ async function inbDialClose(o){
    27.12.2026 (слово владельца: «сделай всем партнёрам»): список партнёров убран, кнопка есть в заказе любого
    партнёра. Проверено: связки с системами партнёров (amoCRM, LeadVertex) берут только заказы с чисто цифровым
    номером партнёра, а у досылки он «<номер>-D<n>» — туда о ней ничего не уходит; в KET она тоже не уходит. */
-function inbDosylStaff(o){return String((o&&(o.sid||String(o.source||'').replace(/^api-/,'')))||'').trim();}
+// 29.12.2026: карточка из «Всех заказов» и будильника читает заказ через select('*') — поля sid в нём нет,
+// а source у заказов, пришедших через KET, равен 'ket'. Кнопка «Досылка» там не появлялась. Берём номер из raw.
+function inbDosylStaff(o){return String((o&&(o.sid||(o.raw&&o.raw.staff_id)||String(o.source||'').replace(/^api-/,'')))||'').trim();}
 function inbDosylCan(o){return !!(o&&o.id)&&(isAdmin()||can('ket_orders','create'))&&/^\d+$/.test(inbDosylStaff(o));}
 async function inbDosylModal(o,closeCard){
   const staff=inbDosylStaff(o);
